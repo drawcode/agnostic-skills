@@ -81,6 +81,10 @@ Same files and config in, same files out. A second run changes nothing.
 
 </details>
 
+## Works well with
+
+- [`context-overhead`](../context-overhead/README.md): this skill cuts what each lookup costs; that one cuts what loads before your first word.
+
 ## Files
 
 - [`SKILL.md`](SKILL.md): what the agent reads, with every config key

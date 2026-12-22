@@ -6,7 +6,7 @@ Antigravity hooks (hooks.json in ~/.gemini/config/) send camelCase JSON on stdin
 Code hook shape: it maps the payload in, runs it, and maps the output back.
 
   prompt   PreInvocation: once per user message (repeat model calls of one turn are skipped), the
-           previous turn's cost line, $5 alerts and cold-cache note as an ephemeralMessage
+           previous turn's cost line, $5 alerts and cold-cache note as a systemMessage step
   stop     Stop: when the loop ends normally (NO_TOOL_CALL), a capture block becomes
            {"decision": "continue", "reason": <capture instruction>}, which re-enters the loop once;
            on-screen-only notes (systemMessage) have no Antigravity channel and are dropped
@@ -62,7 +62,7 @@ def convert(mode, payload, dry):
             common.save_json(path, state)
         out = run_alert({"session_id": cid, "hook_event_name": "UserPromptSubmit", "cwd": cwd}, dry)
         text = (out.get("hookSpecificOutput") or {}).get("additionalContext")
-        return {"injectSteps": [{"ephemeralMessage": text}]} if text else {}
+        return {"injectSteps": [{"systemMessage": {"systemMessage": text}}]} if text else {}
     if payload.get("terminationReason", "NO_TOOL_CALL") != "NO_TOOL_CALL":
         return {}
     out = run_alert({"session_id": cid, "hook_event_name": "Stop", "cwd": cwd}, dry)

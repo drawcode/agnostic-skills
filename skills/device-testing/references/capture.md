@@ -43,6 +43,8 @@ $D record start long --segments   # Android: chains 170 s clips past the 3-minut
   screen capture at full resolution up to 60 fps (the terminal app needs Camera access; without it
   it falls back to ~5 fps screenshots). iOS capture needs the cable even when install works over
   the network.
+  `DEVICE_IOS_RECORD=stream` (iOS 27) records CoreDevice's video stream to the Mac, nothing stored
+  on the phone, at true speed; the route when the phone is short of space (see [ios.md](ios.md)).
   `DEVICE_IOS_RECORD=device` records with the device's own Screen Recording instead (what App Review
   asks for), then `media pull` exports it; see [ios.md](ios.md).
 - **The `.start` file is the clock.** One line, the device's wall-clock time when recording

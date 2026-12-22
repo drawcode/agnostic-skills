@@ -43,6 +43,15 @@ $D log '<your tag>' 40
 command. Without it the only attached device is used, then `DEVICE_DEFAULT`; with several and no
 default it fails rather than guess.
 
+## Wireless adb (Android)
+
+- Find the phone with `dns-sd -B _adb-tls-connect._tcp local.` then `dns-sd -L <instance> _adb-tls-connect._tcp local.`
+  (host and port); `adb mdns services` can list nothing while the phone advertises. The port changes each time
+  Wireless debugging is toggled.
+- `adb connect` failing with **"No route to host"** while `nc -z <ip> <port>` succeeds means a stale adb server
+  (macOS local-network access): `adb kill-server && adb start-server`, then connect again.
+- Other phones on the LAN advertise too: match the serial in the instance name, never connect to an unknown one.
+
 ## Related
 
 - [references/capture.md](capture.md): stills and video as evidence -- quiet first, the `.start` clock, driving a take fast, recorder traps, handing off to `video-trim`

@@ -33,6 +33,8 @@
 | `scripts/ios-sim-harness.py` | iOS simulator harness: build a tiny UIKit harness around plugin `.mm` files and drive it |
 | `scripts/device_tap_nudge.py` | PostToolUse (Bash) hook: nudges toward a plan or the device-runner after N single device inputs in a row |
 | `scripts/device_testing/ios_recorder.py` | iOS screen recording helper used by `device.py record` |
+| `scripts/device_testing/ios_stream_capture.py` | iOS 27 CoreDevice screen-stream capture for `record` on the stream route; sends the RTCP receiver reports that keep the stream alive past 20 s |
+| `scripts/device_testing/rtp_hevc.py` | Turns a stream capture (`.rtp`) into an mp4 at true speed: packet order, real frame times, still screens held; `--json` |
 | `scripts/device_testing/` | Per-platform backends (Android, iOS, iOS hid/WDA/media), plans, nav profiles |
 | `scripts/ios_media_helper/` | Xcode project for the iOS Photos helper behind `device media` |
 | `agents/device-runner.md` | Subagent profile that runs a whole device pass and returns a verdict and evidence paths |

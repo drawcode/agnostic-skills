@@ -9,7 +9,8 @@ before 27), and the same way on Android. Keep it out of release builds.
   or a string intent extra (Android) whose value is the port, or `1` for the default. `device
   launch --input-server` passes `INPUT_SERVER_ENV_VAR` / `INPUT_SERVER_INTENT_EXTRA` from config.
 - **Loopback only**, on `INPUT_SERVER_PORT` (default 11010). `device forward` bridges it over USB
-  (`pymobiledevice3 usbmux forward` / `adb forward`), one Mac port per device. Off the LAN, so no
+  (`pymobiledevice3 usbmux forward` / `adb forward`), one Mac port per device. An iPhone reached only over
+  Wi-Fi cannot be forwarded (usbmuxd answers BadDev, requests get an empty reply); `forward` refuses then: use a cable. Off the LAN, so no
   network policy can block it and nothing else on the network can reach it.
 - Requests are queued to the app's main thread and answered when the action has finished, so a
   swipe's response arrives after the finger lifts.
@@ -44,3 +45,9 @@ does not matter.
 - A native return of a C++ `bool` must be marshalled as one byte (`MarshalAs(UnmanagedType.I1)`).
 
 A project add-on's docs name its implementation.
+
+## Two traps for a port
+
+- Android: touches dispatched through the Activity reach only its own window. A dialog window on top (a MAUI modal page,
+  an alert, a picker) is missed and the tap lands on the page underneath: use `adb shell input` while one is open.
+- The release check must fail on a file it cannot read, and is only trusted after it has failed on a Debug build.

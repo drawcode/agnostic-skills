@@ -4,9 +4,7 @@ Called by the iOS backend when its input route is `hid`. On iOS 26 the device re
 ("Remote control requires iOS 27.0 or later on this device", code 9021), so `auto` only picks this
 route from iOS 27 on. All of it goes through the pymobiledevice3 CLI, like the rest of the backend.
 """
-import glob
 import os
-import shutil
 import signal
 import subprocess
 import sys
@@ -60,33 +58,38 @@ def type_text(backend, text):
     _run(backend, "type", text)
 
 
-# --- video: raw RTP/HEVC from the display stream, depacketized and encoded on stop ---------------
-def _depacketizer(backend):
-    """pymobiledevice3 ships misc/rtp_dump.py next to its package, not inside it."""
-    python = os.path.join(os.path.dirname(backend.pmd3()[0]), "python")
-    found = subprocess.run([python, "-c", "import misc.rtp_dump as m; print(m.__file__)"],
-                           capture_output=True, text=True).stdout.strip()
-    return python, found
+# --- video: RTP/HEVC from the display stream, captured with receiver reports, timed on stop ----
+# ios_stream_capture.py keeps the stream alive past the device's 20 s RTCP timeout (the stock
+# start-video-stream stops there); rtp_hevc.py orders packets, keeps each frame's real time and
+# holds still screens, which the device does not send. Both measured 2026-12-13.
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _venv_python(backend):
+    return os.path.join(os.path.dirname(backend.pmd3()[0]), "python")
 
 
 def record_start(backend, name, directory):
     rtp = os.path.join(directory, f"{name}.rtp")
     log = open(os.path.join(directory, f"{name}.recorder.log"), "w")
-    # The CLI stops after --duration, so ask for a long one and end it with SIGINT on stop.
-    proc = subprocess.Popen(backend.pmd3("developer", "core-device", "display", "start-video-stream",
-                                         rtp, "--duration", "7200"),
+    # Runs until SIGINT (record stop); the 2 h cap only guards a forgotten recording.
+    proc = subprocess.Popen([_venv_python(backend), os.path.join(HERE, "ios_stream_capture.py"), rtp, "7200"],
                             stdout=log, stderr=log, start_new_session=True, env=backend.env())
     backend.remember("recpid", proc.pid)
     started = time.strftime("%H:%M:%S")
     with open(os.path.join(directory, f"{name}.start"), "w") as f:
         f.write(started + "\n")
-    time.sleep(4)
-    if proc.poll() is not None:
-        text = open(os.path.join(directory, f"{name}.recorder.log")).read()
-        if refused(text):
-            raise RuntimeError(HINT)
-        raise RuntimeError(f"video stream exited -- see {directory}/{name}.recorder.log")
-    return f"recording {rtp} (started {started}, HEVC video stream)"
+    deadline = time.time() + 15
+    while time.time() < deadline:
+        if proc.poll() is not None:
+            text = open(os.path.join(directory, f"{name}.recorder.log")).read()
+            if refused(text):
+                raise RuntimeError(HINT)
+            raise RuntimeError(f"video stream exited -- see {directory}/{name}.recorder.log")
+        if os.path.exists(rtp) and os.path.getsize(rtp) > 0:
+            return f"recording {rtp} (started {started}, HEVC video stream, growing)"
+        time.sleep(0.5)
+    return f"recording {rtp} (started {started}) -- WARNING: no packets after 15 s, check {name}.recorder.log"
 
 
 def record_stop(backend, name, directory):
@@ -98,16 +101,18 @@ def record_stop(backend, name, directory):
     except OSError:
         pass
     backend.remember("recpid", None)
-    time.sleep(2)
+    deadline = time.time() + 20
+    while time.time() < deadline:  # let it stop the device stream and close the file
+        try:
+            os.kill(pid, 0)
+        except OSError:
+            break
+        time.sleep(0.25)
     rtp = os.path.join(directory, f"{name}.rtp")
-    h265 = os.path.join(directory, f"{name}.h265")
-    python, script = _depacketizer(backend)
-    if not script:
-        raise RuntimeError("misc/rtp_dump.py not found in the pymobiledevice3 environment")
-    backend.sh([python, script, rtp, h265])
     out = os.path.join(directory, f"{name}.mp4")
-    backend.sh(["ffmpeg", "-y", "-loglevel", "error", "-f", "hevc", "-i", h265, "-vf",
-                "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-c:v", "libx264", "-pix_fmt", "yuv420p", out])
-    for path in (rtp, h265):
-        os.remove(path)
+    from .. import rtp_hevc
+    stats = rtp_hevc.convert(rtp, out)  # raises and keeps the .rtp when it fails
+    os.remove(rtp)
+    print(f"{stats['frames']} frames, {stats['seconds']} s real time, lost {stats['lost']} packets, "
+          f"dropped {stats['dropped_frames']} frames; frame times in {name}.frames.json", file=sys.stderr)
     return out

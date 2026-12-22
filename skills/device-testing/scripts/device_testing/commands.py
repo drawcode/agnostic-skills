@@ -369,7 +369,9 @@ COMMANDS["apk-symbol"] = (cmd_build_symbol, "<apk> <symbol>  alias of build-symb
 def cmd_install(ctx, args):
     d = ctx.device
     symbol = flag(args, "--symbol")
-    if not args or not os.path.isfile(args[0]):
+    # A build is a file (.apk, .aab, .ipa) or an iOS .app bundle, which is a directory.
+    is_app_bundle = bool(args) and os.path.isdir(args[0]) and args[0].rstrip("/\\").endswith(".app")
+    if not args or not (os.path.isfile(args[0]) or is_app_bundle):
         raise Fail(f"no such build: {args[0] if args else ''}")
     if symbol and cmd_build_symbol(ctx, [args[0], symbol]) != 0:
         raise Fail(f"refusing to install a build without {symbol}")

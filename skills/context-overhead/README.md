@@ -83,11 +83,12 @@ Or ask your agent: "use the context-overhead skill to make my sessions start sma
 | | Claude Code | Antigravity | opencode | Codex |
 |---|---|---|---|---|
 | Measure the first request | yes | no | yes | yes |
-| Rules on prompts | yes | yes | no | no |
-| Rules on tool calls | yes | shown at the start | no | no |
-| Skills and MCP on demand | yes | no | no | no |
+| Rules on prompts | yes | yes | not built yet | not built yet |
+| Rules on tool calls | yes | shown at the start | not built yet | not built yet |
+| Skills and MCP on demand | yes | no | not built yet | not built yet |
 
-Another harness can call `memory_guard.py check` from its own hook.
+- **Codex and opencode** can run rules (Codex with hooks, opencode with a plugin) and can turn skills and MCP servers off in their own settings. These scripts do not set that up yet.
+- **Any other harness** can call `memory_guard.py check` from its own hook.
 
 </details>
 
@@ -108,6 +109,10 @@ Another harness can call `memory_guard.py check` from its own hook.
 - A rule matches text. It cannot tell what the agent means, so keep the few rules no pattern can catch in your main file.
 
 </details>
+
+## Works well with
+
+- [`index-tighten`](../index-tighten/README.md): this skill cuts what loads at the start; that one cuts what each lookup costs.
 
 ## Files
 

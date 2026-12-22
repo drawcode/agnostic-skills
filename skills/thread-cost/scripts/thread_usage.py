@@ -343,7 +343,9 @@ def load_claude_code(path):
 
 
 # ---------- opencode adapter ----------
-# Reads ~/.local/share/opencode/opencode.db (read-only). One `message` row per user prompt or
+# Reads ~/.local/share/opencode/opencode.db (read-only). Two generations of tables: legacy
+# session/message/part, and session_v2/session_message/session_part (opencode 2.4+, where live
+# sessions land). One `message` row per user prompt or
 # assistant step, with tokens, cost and created/completed times; `part` rows carry tool calls.
 # Child sessions (session.parent_id) are subagents.
 
@@ -397,24 +399,107 @@ def oc_session_events(con, sid, src):
     return events
 
 
+def oc_has_table(con, name):
+    return con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (name,)).fetchone() is not None
+
+
+def oc_v2_events(con, sid, src):
+    """Same events from the session_v2 / session_message / session_part tables (opencode 2.4+)."""
+    events, step_tools = [], {}
+    for mid, data in con.execute("SELECT message_id, data FROM session_part WHERE session_id=? "
+                                 "ORDER BY time_created, ordinal", (sid,)):
+        try:
+            d = json.loads(data)
+        except json.JSONDecodeError:
+            continue
+        if d.get("type") == "tool":
+            inp = (d.get("state") or {}).get("input") or {}
+            step_tools.setdefault(mid, []).append((d.get("name"), inp.get("filePath") or inp.get("file_path")))
+    for mid, typ, data in con.execute("SELECT id, type, data FROM session_message WHERE session_id=? "
+                                      "ORDER BY time_created, seq", (sid,)):
+        try:
+            d = json.loads(data)
+        except json.JSONDecodeError:
+            continue
+        tm = d.get("time") or {}
+        ts = (tm.get("created") or 0) / 1000
+        if not ts:
+            continue
+        if typ == "user":
+            events.append({"ts": ts, "src": src, "kind": "human" if src == "main" else "result"})
+            continue
+        if typ == "compaction":
+            events.append({"ts": ts, "src": src, "kind": "compact", "pre": None, "post": None, "trigger": d.get("reason") or "auto"})
+            continue
+        if typ != "assistant":
+            continue
+        for c in d.get("content") or []:
+            if c.get("type") == "tool":
+                inp = (c.get("state") or {}).get("input") or {}
+                step_tools.setdefault(mid, []).append((c.get("name"), inp.get("filePath") or inp.get("file_path")))
+        tk = d.get("tokens") or {}
+        cache = tk.get("cache") or {}
+        end = (tm.get("completed") or tm.get("streamed") or tm.get("created")) / 1000
+        model = d.get("model") or {}
+        events.append({"ts": ts, "src": src, "kind": "result"})
+        events.append({
+            "ts": ts, "end": end, "src": src, "kind": "request", "model": model.get("id"),
+            "usage": {"input": tk.get("input") or 0, "cache_write_5m": cache.get("write") or 0,
+                      "cache_write_1h": 0, "cache_read": cache.get("read") or 0,
+                      "output": (tk.get("output") or 0) + (tk.get("reasoning") or 0), "web": 0},
+            "speed": None, "req_ts": ts, "effort": model.get("variant"), "thinking_ms": 0,
+            "tools": step_tools.get(mid, []), "cost_reported": d.get("cost") or 0.0,
+        })
+    return events
+
+
+def oc_count_assistant(con, sid, v2):
+    if v2:
+        return con.execute("SELECT COUNT(*) FROM session_message WHERE session_id=? AND type='assistant'", (sid,)).fetchone()[0]
+    return con.execute("SELECT COUNT(*) FROM message WHERE session_id=? AND json_extract(data,'$.role')='assistant'",
+                       (sid,)).fetchone()[0]
+
+
 def load_opencode(sid):
     con = oc_connect()
     if con is None:
         return None
-    row = con.execute("SELECT id, title FROM session WHERE id=?", (sid,)).fetchone()
-    if not row:
+    legacy = con.execute("SELECT id, title FROM session WHERE id=?", (sid,)).fetchone() \
+        if oc_has_table(con, "session") else None
+    v2row = con.execute("SELECT id, title FROM session_v2 WHERE id=?", (sid,)).fetchone() \
+        if oc_has_table(con, "session_v2") else None
+    if not legacy and not v2row:
         return None
-    events = oc_session_events(con, sid, "main")
+    # opencode 2.4+ writes live sessions to the v2 tables only; use whichever copy has more steps
+    v2 = bool(v2row) and (not legacy or oc_count_assistant(con, sid, True) > oc_count_assistant(con, sid, False))
+    row = v2row if v2 else legacy
+    ev = oc_v2_events if v2 else oc_session_events
+    events = ev(con, sid, "main")
     agents, todo = {}, [sid]
+    kids = ("SELECT id, title, agent FROM session_v2 WHERE parent_id=?" if v2
+            else "SELECT id, title, agent FROM session WHERE parent_id=?")
     while todo:
         parent = todo.pop()
-        for cid, title, agent in con.execute("SELECT id, title, agent FROM session WHERE parent_id=?", (parent,)):
+        for cid, title, agent in con.execute(kids, (parent,)).fetchall():
             agents[cid] = {"desc": title, "type": agent, "tier": None}
-            events.extend(oc_session_events(con, cid, f"agent:{cid}"))
+            events.extend(ev(con, cid, f"agent:{cid}"))
             todo.append(cid)
     events.sort(key=lambda e: e["ts"])
     return {"session": sid, "harness": "opencode", "title": row[1], "events": events,
             "agents": agents, "path": opencode_db()}
+
+
+def oc_root_sessions(con, order=""):
+    """(id, directory) of root sessions from both generations of tables, newest first when order is set."""
+    rows = {}
+    for t in ("session", "session_v2"):
+        if oc_has_table(con, t):
+            for sid, d, upd in con.execute(f"SELECT id, directory, time_updated FROM {t} WHERE parent_id IS NULL"):
+                rows[sid] = (sid, d, max(upd or 0, rows.get(sid, (0, 0, 0))[2]))
+    out = list(rows.values())
+    if order:
+        out.sort(key=lambda r: r[2], reverse=True)
+    return [(r[0], r[1]) for r in out]
 
 
 def opencode_current():
@@ -422,8 +507,7 @@ def opencode_current():
     if con is None:
         return None
     cwd = os.getcwd()
-    rows = con.execute("SELECT id, directory FROM session WHERE parent_id IS NULL "
-                       "ORDER BY time_updated DESC LIMIT 20").fetchall()
+    rows = oc_root_sessions(con, order="updated")[:20]
     for sid, d in rows:
         if d and (cwd == d or cwd.startswith(d.rstrip("/") + "/")):
             return sid
@@ -1373,7 +1457,7 @@ def past_sessions(harness):
     if harness in (None, "opencode"):
         con = oc_connect()
         if con is not None:
-            for (sid,) in con.execute("SELECT id FROM session WHERE parent_id IS NULL"):
+            for sid, _ in oc_root_sessions(con):
                 yield "opencode", sid
     if harness in (None, "codex"):
         for f in glob.glob(os.path.join(codex_home(), "sessions", "**", "rollout-*.jsonl"), recursive=True):

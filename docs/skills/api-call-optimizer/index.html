@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>api-call-optimizer · agnostic-skills</title>
+<meta name="description" content="Find the API calls your scripts waste, fix them, and prove it with a count.">
+<meta property="og:title" content="api-call-optimizer · agnostic-skills">
+<meta property="og:description" content="Find the API calls your scripts waste, fix them, and prove it with a count.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://drawcode.github.io/agnostic-skills/skills/api-call-optimizer/">
+<link rel="canonical" href="https://drawcode.github.io/agnostic-skills/skills/api-call-optimizer/">
+<meta name="theme-color" content="#0d1014">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../site.css">
+</head>
+<body style="--accent: #b18cff">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../../index.html"><span class="dot" aria-hidden="true"></span>agnostic-skills</a>
+    <nav aria-label="Site"><a href="../../index.html#skills">Skills</a><a href="../../index.html#install-a-skill">Install</a><a href="../../authoring.html">Authoring</a><a class="gh" href="https://github.com/drawcode/agnostic-skills" target="_blank" rel="noopener">GitHub</a></nav>
+  </div>
+</header>
+<main id="main" class="wrap">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="../../index.html">Home</a><span>/</span><a href="../../index.html#skills">Skills</a><span>/</span>api-call-optimizer</nav>
+<h1 class="sr-only">api-call-optimizer</h1>
+<div class="prose"><p align="center"><img src="assets/banner.svg" alt="api-call-optimizer" width="100%"></p>
+<div class="actions"><a class="btn primary" href="install.html">Install guide</a><a class="btn" href="https://github.com/drawcode/agnostic-skills/tree/main/skills/api-call-optimizer" target="_blank" rel="noopener">Folder on GitHub</a><a class="btn" href="https://github.com/drawcode/agnostic-skills/blob/main/skills/api-call-optimizer/SKILL.md" target="_blank" rel="noopener">SKILL.md</a></div>
+<p><strong>Find the API calls your scripts waste, fix them, and prove it with a count.</strong></p>
+<ul><li><p>A script can be correct and still make 177 calls where 82 would do. That costs time and rate limit, and tokens when an agent reads the replies.</p></li><li><p>The audit reads your code and points at the line. It never runs your script or calls an API.</p></li><li><p>The fixes are a few short patterns, and a cache that keeps only facts that can no longer change.</p></li></ul>
+<h2 id="quick-start"><a class="anchor" href="#quick-start" aria-hidden="true">#</a>Quick start</h2>
+<ol><li><p>Copy the folder into your harness: <a href="../../#install-a-skill">install a skill</a>.</p></li><li><p>Audit a script:</p>
+<pre><code class="lang-sh">python3 &lt;skill&gt;/scripts/api_audit.py my_sync.py</code></pre></li><li><p>Count the calls, fix the high findings, and count again.</p></li></ol>
+<p>Or ask your agent: "use the api-call-optimizer skill on this script".</p>
+<h2 id="whats-inside"><a class="anchor" href="#whats-inside" aria-hidden="true">#</a>What's inside</h2>
+<div class="table-wrap"><table><thead><tr><th>Script / file</th><th>What it does</th></tr></thead><tbody><tr><td><code>scripts/api_audit.py</code></td><td>Finds wasteful calls in Python, shell scripts and transcripts</td></tr><tr><td><code>scripts/call_cache.py</code></td><td>Small file cache to import or copy beside your script</td></tr></tbody></table></div>
+<h2 id="what-it-finds"><a class="anchor" href="#what-it-finds" aria-hidden="true">#</a>What it finds</h2>
+<div class="table-wrap"><table><thead><tr><th>Finding</th><th>Meaning</th><th>Usual fix</th></tr></thead><tbody><tr><td><code>per-item-loop</code></td><td>One call for each item in a loop</td><td>A filter on the server, or one bulk list</td></tr><tr><td><code>sequential-fanout</code></td><td>The same call several times in a row</td><td>A bulk endpoint, or a small thread pool</td></tr><tr><td><code>repeated-call</code></td><td>The identical call more than once</td><td>Keep the first answer in a dict</td></tr><tr><td><code>missing-fields</code></td><td>A Jira or Confluence request for the whole object</td><td>Ask for the fields you use</td></tr></tbody></table></div>
+<p>A finding is a question, not a verdict. A readiness check repeats on purpose.</p>
+<details>
+<summary><b>A measured example</b></summary>
+<p>One sync script, with the same decisions in every run:</p>
+<div class="table-wrap"><table><thead><tr><th></th><th>Calls</th><th>Time</th></tr></thead><tbody><tr><td>Before</td><td>177</td><td>194 s</td></tr><tr><td>After, empty cache</td><td>82</td><td>57 s</td></tr><tr><td>After, warm cache</td><td>41</td><td>31.5 s</td></tr></tbody></table></div>
+<p>The first estimate for it was "about 110 to 15 to 3", which was wrong. Measure; do not quote an estimate.</p>
+</details>
+<details>
+<summary><b>What is safe to cache</b></summary>
+<ul><li><p><strong>Yes:</strong> facts that cannot flip back, such as a merged pull request or a finished build.</p></li><li><p><strong>No:</strong> anything that can change, such as "is it open" or "is it in review".</p></li><li><p>Anything that writes (post, delete, upload) checks live first and never trusts the cache.</p></li></ul>
+</details>
+<details>
+<summary><b>Your own API wrappers</b></summary>
+<p>The audit knows common names (<code>requests</code>, <code>httpx</code>, <code>urlopen</code>, <code>curl</code>, <code>gh api</code>, <code>get_*</code>, <code>fetch_*</code>). Add yours:</p>
+<pre><code class="lang-sh">python3 &lt;skill&gt;/scripts/api_audit.py my_sync.py --api-name &#x27;^store_&#x27;</code></pre>
+</details>
+<details>
+<summary><b>Requirements</b></summary>
+<ul><li><p><code>python3</code> 3.9+, standard library only.</p></li><li><p>No network access.</p></li></ul>
+</details>
+<details>
+<summary><b>Limits and traps</b></summary>
+<ul><li><p>It reads names, not behavior, so it can miss an unusual wrapper or flag a local function called <code>get_something</code>.</p></li><li><p>Python is parsed; shell scripts and transcripts are read line by line, which is less exact.</p></li><li><p>A bulk list is not always cheaper. Count the list first.</p></li></ul>
+</details>
+<h2 id="files"><a class="anchor" href="#files" aria-hidden="true">#</a>Files</h2>
+<ul><li><p><a href="https://github.com/drawcode/agnostic-skills/blob/main/skills/api-call-optimizer/SKILL.md" target="_blank" rel="noopener"><code>SKILL.md</code></a>: what the agent reads, with every pattern and the review checklist</p></li><li><p><a href="install.html"><code>INSTALL.md</code></a>: full install and uninstall</p></li></ul>
+<p><sub>Part of <a href="../../">agnostic-skills</a> · MIT</sub></p></div>
+<nav class="pager" aria-label="More skills"><a href="../index-tighten/"><span>Previous</span>index-tighten</a><a class="next" href="../deterministic-scripts/"><span>Next</span>deterministic-scripts</a></nav>
+</main>
+<footer class="foot">
+  <div class="wrap">
+    <p>Made by <a href="https://drawcode.com">drawcode</a>, <a href="https://drawk.com">drawk</a> and <a href="https://drawlabs.com">drawlabs</a> · <a href="https://github.com/drawcode/agnostic-skills/blob/main/LICENSE" target="_blank" rel="noopener">MIT</a> · <a href="https://github.com/drawcode/agnostic-skills" target="_blank" rel="noopener">Source on GitHub</a></p>
+  </div>
+</footer>
+</body>
+</html>

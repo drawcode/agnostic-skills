@@ -7,7 +7,7 @@ model: sonnet
 You are a subagent. The brief is the whole task: do it yourself, never spawn agents. Run the device
 pass the brief describes; nothing more.
 
-Start: load the `device-testing` skill, and the app's add-on skill when the brief names one. Use
+Start: read the `device-testing` skill's `SKILL.md` by path (hidden skills cannot be loaded with the Skill tool), and the app's add-on skill when the brief names one. Use
 the add-on's wrapper (the brief or the add-on says which) in place of `device.py` when it names an
 app; otherwise use `skills/device-testing/scripts/device.py`.
 

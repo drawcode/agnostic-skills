@@ -97,6 +97,7 @@ Full list: `SKILL.md`, Config.
 <details>
 <summary><b>Limits and safety</b></summary>
 
+- opencode 2.4+ keeps sessions in new tables. The reader supports them, but has not been tried on a real 2.4+ install yet; reports are welcome.
 - Cost is an API list-price estimate; a subscription bills differently, so read it as relative size.
 - Scripts are read-only towards the harness and use no network, except the optional Antigravity local server on 127.0.0.1.
 - State lives outside every repo.
