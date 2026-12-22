@@ -717,6 +717,11 @@ class IosBackend(Backend):
 
     # --- input server and appearance -----------------------------------------------------------
     def forward(self, local_port, device_port):
+        if self.over_network():
+            # usbmuxd answers Connect with BadDev for a network-only phone, so the forwarder starts but
+            # every request gets an empty reply. Fail here instead of reporting a forward that cannot work.
+            raise RuntimeError("the iPhone is reachable only over the network; the input server forward "
+                               "needs USB -- plug it in by cable and run `forward` again")
         pid = self.state("fwdpid")
         if pid:
             try:

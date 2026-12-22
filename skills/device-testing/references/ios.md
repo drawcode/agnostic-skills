@@ -58,6 +58,7 @@
 | `focus` | the DVT app-state notification stream's opening snapshot: `Running` in front, `Suspended` behind |
 | `bg` | `pymobiledevice3 developer core-device hid button home`, which works on iOS 26 |
 | `launch` | `devicectl device process launch --activate`; with the input server it adds `--terminate-existing` and the env var; without, a running app resumes; `--url` adds `--payload-url`. System apps (Safari, Settings) work too, the app lookup includes them |
+| `launch` (a web page) | point the app at the browser for one call: `APP_IOS_BUNDLE_ID=com.google.chrome.ios device.py --device <alias> launch --url <https url>`, then `shot` (the environment wins over the config file). It is the same as `devicectl device process launch --payload-url <url> com.google.chrome.ios`. A plain-http LAN page is not a secure context, so no WebGPU there: test WebGPU over HTTPS. `stop` the browser after the pass (a running WebGPU page heats the phone) |
 | `stop` | `devicectl device process terminate`, pids matched to the app's bundle path |
 | `count`/`log`/`wait` | a background `syslog live --process-name <executable>` per phone into the scratch dir, inside a supervisor shell that restarts it when the relay drops (it drops when a USB screen capture starts and sometimes mid-take; a few lines in the gap are lost); `preflight` restarts it, so logs start clean |
 | `nav` | display size from `core-device get-display-info`, density = UI scale x 160, so `dp` is a point |
@@ -117,9 +118,20 @@ resolved route as `input`.
   iOS 26: the soft keyboard's real keys and system alerts. It is exposed as opt-in commands only.
 - The Accessibility Inspector service lists native elements, but its press does nothing outside a
   debuggable process, and a game engine is one opaque view to it.
-- **Record on `hid`**: `display start-video-stream` writes raw RTP/HEVC; `record stop` depacketizes
-  it with pymobiledevice3's `misc/rtp_dump.py` and encodes an mp4 with ffmpeg. Screen capture is tried
-  first on every route.
+- **Record on `hid`** (`DEVICE_IOS_RECORD=stream`, the route when the device is short of space or
+  the cable capture dies): `ios_stream_capture.py` runs pymobiledevice3's `display start-video-stream`
+  with an RTCP receiver report every second, and `record stop` runs `rtp_hevc.py` into `<name>.mp4`
+  plus `<name>.frames.json` (each frame's time). Screen capture is tried first on `auto`.
+  Measured 2026-12-13 (iOS 27.2.1, USB), and why the stock pieces are not used:
+  - The device's streamConfig has `RTCPTimeoutEnabled`, 20 s. The stock command sends no reports,
+    so the device stops streaming at ~20 s (file stops growing; a 3-minute take held ~20 s of frames).
+  - The RTP clock is **24 kHz** (sender reports: 24000 ticks per second), frames 400 ticks (1/60 s)
+    apart while the screen changes, **none while it is still**. `misc/rtp_dump.py` + `ffmpeg -f hevc`
+    drops the timestamps and plays the frames at 25 fps, so stills vanish and the length is wrong.
+    `rtp_hevc.py` orders by sequence number, strips Apple's 14-byte slice trailer, gives each frame
+    its real time and holds the last frame until the last sender report.
+  - `record start` waits until the `.rtp` grows; `record stop` sends SIGINT and waits for the file
+    to close. A 45 s take: 2694 frames, 0 lost, 45.0 s mp4 (encode ~17 s on an M-series Mac).
 - **Seen 2026-11-17 (macOS host, iOS 17+ phone):** the DVT `screenshot` worked, but `hid` taps and
   `display start-video-stream` both failed with "Failed to start service" after pymobiledevice3 fell
   back to the no-root userspace tunnel. No `.rtp` was written and screen capture was unavailable, so
@@ -136,6 +148,9 @@ the input server or CoreDevice; `DEVICE_IOS_INPUT` has no `wda` value and `tap`/
   `DEVICE_IOS_WDA_BUNDLE_PREFIX`, then `native build` (signed with the team's Automatic profile, phone
   connected and unlocked) and `native install`. Then trust the developer on the phone: Settings >
   General > VPN & Device Management.
+- **Trap (Xcode 26, Intel Mac with Homebrew):** the runner fails to compile with `include location '/usr/local/include'
+  is unsafe for cross-compilation [-Werror,-Wpoison-system-directories]`. `native build` now passes
+  `GCC_TREAT_WARNINGS_AS_ERRORS=NO` (seen 2026-12-02).
 - **7-day expiry:** a free-team profile lapses after 7 days; the runner then fails to launch. Rerun
   `native build` and `native install`.
 - **Trap:** Xcode reuses a cached profile that has not lapsed yet, so a rebuild a day before expiry

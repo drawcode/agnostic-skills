@@ -225,7 +225,10 @@ def build(backend):
                 "-scheme", "WebDriverAgentRunner", "-destination", f"id={backend.serial}",
                 "-derivedDataPath", derived_data(), "-allowProvisioningUpdates",
                 f"DEVELOPMENT_TEAM={team}", "CODE_SIGN_STYLE=Automatic",
-                f"PRODUCT_BUNDLE_IDENTIFIER={prefix}{RUNNER_SUFFIX}"], stdout=sys.stderr)
+                f"PRODUCT_BUNDLE_IDENTIFIER={prefix}{RUNNER_SUFFIX}",
+                # Xcode 26 warns `-Wpoison-system-directories` when /usr/local/include exists (Homebrew on
+                # Intel Macs) and WDA builds with warnings as errors, so the runner never compiles.
+                "GCC_TREAT_WARNINGS_AS_ERRORS=NO"], stdout=sys.stderr)
     return app_path()
 
 

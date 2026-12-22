@@ -46,7 +46,10 @@ Coordinates are pixels or 0-1 with `--norm`. iOS taps need an in-app input serve
 - `preflight` before; after any pass, screenshots or recording: `stop` the app (a running game heats the phone); `bg` only mid-test for a resume check, then `stop`.
 - Quiet the phone before any recording or screenshot (`quiet`); iOS: do the steps, `quiet on --confirmed`.
 - Keep the device awake for the whole pass (`preflight` does; `awake off` after).
-- Record coordinates normalized (0-1), pixels only beside the fraction with the screen size.
+- Record coordinates normalized (0-1), pixels only beside the fraction with the screen size. Every
+  plan, handoff and script taps with `--norm` fractions; pixel-based taps keep missing (pixels vs points, wrong
+  screen size). On iOS a tap that "sends" but does nothing usually means the app was launched without
+  `--input-server` (a raw `devicectl ... launch` has none), so launch through `device.py launch --input-server`.
 - Anything typed twice goes in a Python 3 `.py` script, never bash/zsh.
 
 ## Read when
