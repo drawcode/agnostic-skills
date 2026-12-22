@@ -23,6 +23,7 @@ line on stdout, take `--json`, and exit `0` ok / `1` ffmpeg or processing failed
 | `stitch.py` | join per-feature recordings into one review video with a chapter list |
 | `side_by_side.py` | slowed before/after of a sub-second effect |
 | `frame_strip.py` | contact sheet to check a cut before handing it over |
+| `roi_measure.py` | numbers per region (black, white, colorfulness, flicker, diff to a good still) instead of looking at frames |
 
 Order: **scrub -> crop to app + trim or cut (one encode) -> frame strip -> stitch (if one file is wanted) -> hand over.**
 
@@ -187,6 +188,46 @@ One grab per time (so variable-frame-rate sources show the frame actually on scr
 `--cols` (6) wide at `--tile-width` (240). Prints the PNG path and the times. Look at it before
 handing a video over: a banner that slipped through, a debug overlay, an evidence screen cut too
 short.
+
+## `roi_measure.py`: measure the part that matters
+
+Reading a full frame to answer "is the card black" costs far more than a few numbers do. This
+script cuts named regions out of stills or video frames and reports, per frame and region:
+`mean_luma`, `std_luma` (near 0 = flat fill), `black_frac`, `white_frac`, `colorful`
+(Hasler-Suesstrunk; high = saturated or garbage), `change` (mean luma change from the previous
+frame of the same input = flicker) and `ref_diff` (against a known-good `--ref` still).
+
+```bash
+python3 <skill>/scripts/roi_measure.py shots/*.png --profile roi.tsv --preview roi.png   # check the boxes once
+python3 <skill>/scripts/roi_measure.py shots/*.png --profile roi.tsv \
+  --flag 'card.black_frac>0.4' --flag 'card.white_frac>0.6' --out rows.tsv \
+  --sheet flagged.png --sheet-roi card --sheet-flagged --tile-width 72 --cols 10
+python3 <skill>/scripts/roi_measure.py run.mp4 --every 2 --roi card=0,0.1,1,0.42 --json
+python3 <skill>/scripts/roi_measure.py after.png --ref good.png --roi face=0.5,0.12,0.2,0.08 --flag 'ref_diff>40' --fail-on-flag
+```
+
+- Regions are normalized `X,Y,W,H`: `--roi NAME=...` (repeatable) or a `--profile` TSV
+  (`name x y w h`, `#` comments). No region = the whole frame. Project regions live in the
+  project's profile files, never in this script.
+- Videos are sampled like `frame_strip.py` (`--count`, `--every`, `--times`); stills are one frame
+  each and chain for `change` in argument order. Frames decode at `--analysis-width` (240), which is
+  plenty for fractions and means.
+- stdout is the summary (stderr) plus **only the flagged rows**; `--all` prints every row, `--out`
+  keeps every row as `.tsv` or `.json`. `--sheet` tiles one region's crops, gray-padded;
+  `--sheet-flagged` keeps it to flagged rows, so you look at only the frames that need eyes.
+- Uses numpy when installed, else pure stdlib (same numbers, slower).
+- Exit `0` ok, `1` ffmpeg failed or frames skipped (a truncated file: the rest are still measured,
+  the bad ones are listed under `skipped`), `2` bad input, `3` a flag fired with `--fail-on-flag`.
+
+Measured on 101 device frames (810x1800), three regions: 11 s, and a 72 px wide flagged-only
+sheet of 50 tiles came to 738x348 px against 101 full frames.
+
+- **Never trust a region you have not seen.** Run `--preview` once per new device, screen or
+  layout and look at it: a box off by a banner's height measures the wrong thing quietly.
+- **Keep regions generous.** An artifact just outside a tight box reads as clean. A full-frame
+  thumbnail is still the check for anything that looks odd in the numbers.
+- **Thresholds are per screen, not universal.** A white UI region reads `white_frac` near 1 when
+  healthy. Calibrate a flag on a known-good frame (or use `--ref`) before relying on it.
 
 ## Pre-share checklist
 

@@ -32,6 +32,9 @@ Pick the model for a spawn from its brief, and make a missed `model` land on the
 <a href="skills/deterministic-scripts/"><img src="skills/deterministic-scripts/assets/banner.svg" alt="deterministic-scripts" width="100%"></a>
 Turn repeatable steps into scripts with one contract, and block secrets and home paths before they commit.
 
+<a href="skills/index-tighten/"><img src="skills/index-tighten/assets/banner.svg" alt="index-tighten" width="100%"></a>
+Keep the markdown indexes your agent loads under a size budget. Lines move to an archive; none are deleted.
+
 ### Test and show your app
 
 <a href="skills/device-testing/"><img src="skills/device-testing/assets/banner.svg" alt="device-testing" width="100%"></a>

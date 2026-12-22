@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>index-tighten · agnostic-skills</title>
+<meta name="description" content="Keep the markdown indexes your agent loads small, without losing a line.">
+<meta property="og:title" content="index-tighten · agnostic-skills">
+<meta property="og:description" content="Keep the markdown indexes your agent loads small, without losing a line.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://drawcode.github.io/agnostic-skills/skills/index-tighten/">
+<link rel="canonical" href="https://drawcode.github.io/agnostic-skills/skills/index-tighten/">
+<meta name="theme-color" content="#0d1014">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../site.css">
+</head>
+<body style="--accent: #62fb43">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../../index.html"><span class="dot" aria-hidden="true"></span>agnostic-skills</a>
+    <nav aria-label="Site"><a href="../../index.html#skills">Skills</a><a href="../../index.html#install-a-skill">Install</a><a href="../../authoring.html">Authoring</a><a class="gh" href="https://github.com/drawcode/agnostic-skills" target="_blank" rel="noopener">GitHub</a></nav>
+  </div>
+</header>
+<main id="main" class="wrap">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="../../index.html">Home</a><span>/</span><a href="../../index.html#skills">Skills</a><span>/</span>index-tighten</nav>
+<h1 class="sr-only">index-tighten</h1>
+<div class="prose"><p align="center"><img src="assets/banner.svg" alt="index-tighten" width="100%"></p>
+<div class="actions"><a class="btn primary" href="install.html">Install guide</a><a class="btn" href="https://github.com/drawcode/agnostic-skills/tree/main/skills/index-tighten" target="_blank" rel="noopener">Folder on GitHub</a><a class="btn" href="https://github.com/drawcode/agnostic-skills/blob/main/skills/index-tighten/SKILL.md" target="_blank" rel="noopener">SKILL.md</a></div>
+<p><strong>Keep the markdown indexes your agent loads small, without losing a line.</strong></p>
+<ul><li><p>An index grows a line per piece of work until opening it costs 5-20K tokens. This keeps each one under a budget you set.</p></li><li><p>Nothing is deleted: old entries move to an archive, and shortened lines keep their full text in a file beside the index.</p></li><li><p>A verify step refuses to write if any line would go missing.</p></li></ul>
+<h2 id="quick-start"><a class="anchor" href="#quick-start" aria-hidden="true">#</a>Quick start</h2>
+<ol><li><p>Copy the folder into your harness: <a href="../../#install-a-skill">install a skill</a>.</p></li><li><p>Copy the example config to the root of the repo that holds your indexes, and edit the globs:</p>
+<pre><code class="lang-sh">cp &lt;skill&gt;/profiles/example.json index-tighten.json</code></pre></li><li><p>Measure, preview, then shrink:</p>
+<pre><code class="lang-sh">python3 &lt;skill&gt;/scripts/index_tighten.py check   # which indexes are too big
+python3 &lt;skill&gt;/scripts/index_tighten.py plan    # what would change; writes nothing
+python3 &lt;skill&gt;/scripts/index_tighten.py apply   # shrink only the ones over budget</code></pre></li></ol>
+<h2 id="whats-inside"><a class="anchor" href="#whats-inside" aria-hidden="true">#</a>What's inside</h2>
+<div class="table-wrap"><table><thead><tr><th>Script / file</th><th>What it does</th></tr></thead><tbody><tr><td><code>scripts/index_tighten.py</code></td><td>Measure, plan, apply, and refresh links to old iterations</td></tr><tr><td><code>scripts/test_index_tighten.py</code></td><td>Self-test on a made-up folder; needs no repo</td></tr><tr><td><code>profiles/example.json</code></td><td>Starting config, with a rule per kind of index</td></tr></tbody></table></div>
+<h2 id="how-it-works"><a class="anchor" href="#how-it-works" aria-hidden="true">#</a>How it works</h2>
+<p>For each index over budget it takes these steps in order, and stops as soon as the index fits:</p>
+<ol><li><p>Drop exact duplicate lines.</p></li><li><p>Move replaced iterations to an archive.</p></li><li><p>Shorten long descriptions.</p></li><li><p>Move big sections into their own index.</p></li><li><p>Group a flat list by a label on each line.</p></li></ol>
+<p>Same files and config in, same files out. A second run changes nothing.</p>
+<details>
+<summary><b>Pick the right steps for each index</b></summary>
+<ul><li><p><strong>Loaded in every session</strong> (an agent memory index): only <code>dedupe</code> and <code>trim</code>, so no rule leaves the file.</p></li><li><p><strong>Newest first</strong> (iterations, a changelog): add <code>overflow</code>, which keeps the first entries and archives the rest.</p></li><li><p><strong>Sorted into sections:</strong> the defaults. Pin the sections a reader needs at a glance.</p></li><li><p><strong>Written by another script:</strong> exclude it, or the two will undo each other.</p></li></ul>
+</details>
+<details>
+<summary><b>Run it as a routine</b></summary>
+<ul><li><p><code>check</code> exits <code>1</code> when something is over budget, so a commit hook or a weekly job can use it.</p></li><li><p>Never run <code>apply</code> inside a hook. Run <code>plan</code>, read it, then <code>apply</code>.</p></li><li><p>In a shared repo, pull first and commit only the files it wrote.</p></li></ul>
+</details>
+<details>
+<summary><b>Requirements</b></summary>
+<ul><li><p><code>python3</code> 3.9+, standard library only.</p></li><li><p><code>git</code>, only when the config sets <code>tracked_only</code>.</p></li><li><p>No network access.</p></li></ul>
+</details>
+<details>
+<summary><b>Limits and traps</b></summary>
+<ul><li><p>A shortened line ends in <code>...</code>. Open the full-text file beside the index when in doubt.</p></li><li><p>Entries are top-level <code>-</code> or <code>*</code> bullets. Tables, code blocks and <code>&lt;details&gt;</code> are kept as they are.</p></li><li><p>With <code>tracked_only</code>, a new child index is measured only after it is committed.</p></li><li><p>An index that is still over after every step needs a person: a bigger budget or a better grouping.</p></li></ul>
+</details>
+<h2 id="files"><a class="anchor" href="#files" aria-hidden="true">#</a>Files</h2>
+<ul><li><p><a href="https://github.com/drawcode/agnostic-skills/blob/main/skills/index-tighten/SKILL.md" target="_blank" rel="noopener"><code>SKILL.md</code></a>: what the agent reads, with every config key</p></li><li><p><a href="install.html"><code>INSTALL.md</code></a>: full install and uninstall</p></li></ul>
+<p><sub>Part of <a href="../../">agnostic-skills</a> · MIT</sub></p></div>
+<nav class="pager" aria-label="More skills"><a href="../model-routing/"><span>Previous</span>model-routing</a><a class="next" href="../deterministic-scripts/"><span>Next</span>deterministic-scripts</a></nav>
+</main>
+<footer class="foot">
+  <div class="wrap">
+    <p>Made by <a href="https://drawcode.com">drawcode</a>, <a href="https://drawk.com">drawk</a> and <a href="https://drawlabs.com">drawlabs</a> · <a href="https://github.com/drawcode/agnostic-skills/blob/main/LICENSE" target="_blank" rel="noopener">MIT</a> · <a href="https://github.com/drawcode/agnostic-skills" target="_blank" rel="noopener">Source on GitHub</a></p>
+  </div>
+</footer>
+</body>
+</html>

@@ -97,6 +97,7 @@ Optional. Set in the environment, or as a `KEY=VALUE` line in `~/.config/video-t
 | `scripts/stitch.py` | Join recordings into one review video with a chapter list |
 | `scripts/side_by_side.py` | Slowed before/after of a sub-second effect |
 | `scripts/frame_strip.py` | Contact sheet to check a cut |
+| `scripts/roi_measure.py` | Measure screen regions as numbers instead of looking at frames |
 
 </details>
 

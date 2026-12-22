@@ -1,0 +1,46 @@
+{
+  "_doc": "Copy to <your repo>/index-tighten.json. Every path and glob is relative to this file's folder (or `root`). First matching rule wins; a rule's keys override `defaults`.",
+  "root": ".",
+  "tracked_only": true,
+  "bytes_per_token": 4,
+  "link_roots": [],
+  "defaults": {
+    "max_bytes": 12000,
+    "max_entries": 80,
+    "max_hook_chars": 240,
+    "target_ratio": 0.8,
+    "ops": ["dedupe", "supersede", "trim", "nest", "overflow"],
+    "hook_sep": " -- ",
+    "supersede_pattern": "^(?P<stem>.+)-iter(?P<n>\\d+)\\.md$",
+    "superseded_marker": "\\bsuperseded by\\b",
+    "keep_last_link": true,
+    "archive_file": "{stem}-archive.md",
+    "full_hooks_file": "{stem}-full-hooks.md",
+    "child_file": "{stem}-{slug}.md",
+    "nest_level": 2,
+    "min_section_entries": 5,
+    "pinned_sections": [],
+    "overflow_keep": 40,
+    "carry_lines": []
+  },
+  "indexes": [
+    {
+      "glob": "AGENT-MEMORY.md",
+      "_why": "loaded into every session: shorten hooks only, never move a rule out of it",
+      "max_bytes": 20000,
+      "max_entries": 120,
+      "max_hook_chars": 160,
+      "ops": ["dedupe", "trim"]
+    },
+    {
+      "glob": "docs/**/README.md",
+      "archive_file": "index-{dir}-archive.md",
+      "full_hooks_file": "index-{dir}-full-hooks.md",
+      "child_file": "index-{dir}-{slug}.md"
+    },
+    {
+      "glob": "docs/**/index-*.md",
+      "exclude": ["*-archive.md", "*-full-hooks.md"]
+    }
+  ]
+}
