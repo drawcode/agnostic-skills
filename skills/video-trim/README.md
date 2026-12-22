@@ -32,6 +32,7 @@
 | `scripts/ocr_frames.swift` | macOS Vision OCR helper behind `scrub_overlays.py --ocr vision` |
 | `scripts/side_by_side.py` | Slowed before/after of a sub-second effect |
 | `scripts/frame_strip.py` | Contact sheet to check a cut |
+| `scripts/roi_measure.py` | Measure screen regions (black, white, flicker, change from a good still) as numbers |
 | `scripts/stitch.py` | Join recordings into one review video with chapters |
 | `config.example.env` | Optional settings, commented |
 
