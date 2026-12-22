@@ -1,0 +1,15 @@
+{
+  "_about": "What overhead_check.py measures. ~/ paths are used as written, {memory} is Claude Code's memory folder for the workspace, other paths are relative to the workspace. Lines that import a file with @ are followed. A missing file counts as nothing.",
+  "files": [
+    "~/.claude/CLAUDE.md",
+    "CLAUDE.md",
+    "CLAUDE.local.md",
+    "{memory}/MEMORY.md"
+  ],
+  "fixed": {},
+  "budget_tokens": 2500,
+  "grow_tolerance_tokens": 200,
+  "measured_budget_tokens": {
+    "claude-code": 40000
+  }
+}

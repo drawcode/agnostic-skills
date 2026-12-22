@@ -1,0 +1,197 @@
+{
+  "_about": "Example rules: replace them with your own. A rule prints one line when its matcher hits a prompt or a tool call, and nothing otherwise. ask and block act only with MEMORY_GUARD_MODE=enforce; by default they are advice. After an edit run: memory_guard.py lint && memory_guard.py test. To limit the guard to some folders add \"scope\": {\"cwd\": \"<regex>\"}. Use {root} in a rule for this root folder.",
+  "start_rules": [
+    "git-force-push",
+    "git-discard",
+    "package-publish"
+  ],
+  "rules": [
+    {
+      "id": "git-force-push",
+      "kind": "tool",
+      "tool": "bash",
+      "effect": "ask",
+      "when": {
+        "command": "\\bgit\\b[^;&|]*\\bpush\\b[^;&|]*(\\s--force(?!-with-lease)\\b|\\s-f\\b)"
+      },
+      "rule": "Never force-push a shared branch. On your own branch use --force-with-lease.",
+      "examples": {
+        "violate": [
+          {
+            "kind": "tool",
+            "tool": "bash",
+            "args": {
+              "command": "git push --force origin main"
+            }
+          },
+          {
+            "kind": "tool",
+            "tool": "bash",
+            "args": {
+              "command": "git push -f"
+            }
+          }
+        ],
+        "clean": [
+          {
+            "kind": "tool",
+            "tool": "bash",
+            "args": {
+              "command": "git push origin main"
+            }
+          },
+          {
+            "kind": "tool",
+            "tool": "bash",
+            "args": {
+              "command": "git push --force-with-lease origin my-branch"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "git-discard",
+      "kind": "tool",
+      "tool": "bash",
+      "effect": "ask",
+      "when": {
+        "command": "\\bgit\\b[^;&|]*\\b(reset\\s+--hard|clean\\s+-\\w*f|checkout\\s+--\\s)"
+      },
+      "rule": "This throws away uncommitted work. Run git status first and make sure the changes are yours to drop.",
+      "examples": {
+        "violate": [
+          {
+            "kind": "tool",
+            "tool": "bash",
+            "args": {
+              "command": "git reset --hard HEAD"
+            }
+          },
+          {
+            "kind": "tool",
+            "tool": "bash",
+            "args": {
+              "command": "git clean -fd"
+            }
+          }
+        ],
+        "clean": [
+          {
+            "kind": "tool",
+            "tool": "bash",
+            "args": {
+              "command": "git reset HEAD a.txt"
+            }
+          },
+          {
+            "kind": "tool",
+            "tool": "bash",
+            "args": {
+              "command": "git clean -n"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "package-publish",
+      "kind": "tool",
+      "tool": "bash",
+      "effect": "ask",
+      "when": {
+        "command": "\\b(npm|pnpm|yarn|cargo)\\s+publish\\b|\\btwine\\s+upload\\b"
+      },
+      "rule": "Publishing is public and cannot be undone. Check the version, the changelog and the file list, then ask the user.",
+      "examples": {
+        "violate": [
+          {
+            "kind": "tool",
+            "tool": "bash",
+            "args": {
+              "command": "npm publish --access public"
+            }
+          },
+          {
+            "kind": "tool",
+            "tool": "bash",
+            "args": {
+              "command": "twine upload dist/*"
+            }
+          }
+        ],
+        "clean": [
+          {
+            "kind": "tool",
+            "tool": "bash",
+            "args": {
+              "command": "npm pack --dry-run"
+            }
+          },
+          {
+            "kind": "tool",
+            "tool": "bash",
+            "args": {
+              "command": "cargo build"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "generated-files",
+      "kind": "tool",
+      "tool": "write|edit",
+      "effect": "inject",
+      "once": true,
+      "when": {
+        "path": "(^|/)(dist|build|generated)/"
+      },
+      "rule": "This file is generated. Change its source and run the build instead.",
+      "examples": {
+        "violate": [
+          {
+            "kind": "tool",
+            "tool": "edit",
+            "args": {
+              "path": "app/dist/main.js"
+            }
+          }
+        ],
+        "clean": [
+          {
+            "kind": "tool",
+            "tool": "edit",
+            "args": {
+              "path": "app/src/main.js"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "release-notes",
+      "kind": "prompt",
+      "effect": "inject",
+      "once": true,
+      "when": {
+        "prompt": "(?i)\\b(release notes?|changelog)\\b"
+      },
+      "rule": "Release notes: one line per change, what the user sees first, no internal ticket numbers.",
+      "examples": {
+        "violate": [
+          {
+            "kind": "prompt",
+            "text": "write the release notes for 2.1"
+          }
+        ],
+        "clean": [
+          {
+            "kind": "prompt",
+            "text": "release the lock on the file"
+          }
+        ]
+      }
+    }
+  ]
+}

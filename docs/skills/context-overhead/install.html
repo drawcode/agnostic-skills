@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install context-overhead · agnostic-skills</title>
+<meta name="description" content="Install, check and uninstall the context-overhead skill.">
+<meta property="og:title" content="Install context-overhead · agnostic-skills">
+<meta property="og:description" content="Install, check and uninstall the context-overhead skill.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://drawcode.github.io/agnostic-skills/skills/context-overhead/install.html">
+<link rel="canonical" href="https://drawcode.github.io/agnostic-skills/skills/context-overhead/install.html">
+<meta name="theme-color" content="#0d1014">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../site.css">
+</head>
+<body style="--accent: #43e5fb">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../../index.html"><span class="dot" aria-hidden="true"></span>agnostic-skills</a>
+    <nav aria-label="Site"><a href="../../index.html#skills">Skills</a><a href="../../index.html#install-a-skill">Install</a><a href="../../authoring.html">Authoring</a><a class="gh" href="https://github.com/drawcode/agnostic-skills" target="_blank" rel="noopener">GitHub</a></nav>
+  </div>
+</header>
+<main id="main" class="wrap">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="../../index.html">Home</a><span>/</span><a href="./">context-overhead</a><span>/</span>Install</nav>
+<div class="prose"><h1 id="install-context-overhead"><a class="anchor" href="#install-context-overhead" aria-hidden="true">#</a>Install context-overhead</h1>
+<p>Make agent sessions start smaller. Install is a folder copy plus a few hooks. What it does and every config key: <a href="https://github.com/drawcode/agnostic-skills/blob/main/skills/context-overhead/SKILL.md" target="_blank" rel="noopener"><code>SKILL.md</code></a>.</p>
+<h2 id="requirements"><a class="anchor" href="#requirements" aria-hidden="true">#</a>Requirements</h2>
+<ul><li><p><code>python3</code> 3.9+ (stdlib only). Windows: <code>py</code> in place of <code>python3</code>.</p></li><li><p>Claude Code or Antigravity for the hooks. Measuring also reads opencode and Codex sessions.</p></li></ul>
+<h2 id="install"><a class="anchor" href="#install" aria-hidden="true">#</a>Install</h2>
+<ol><li><p>Put the <code>context-overhead</code> folder where your harness looks for skills, and leave it there. The hooks call its scripts by absolute path.</p>
+<pre><code class="lang-sh">cp -R context-overhead ~/.claude/skills/context-overhead</code></pre></li><li><p>See what would change, then write it:</p>
+<pre><code class="lang-sh">python3 &lt;skill&gt;/scripts/overhead_hooks_install.py
+python3 &lt;skill&gt;/scripts/overhead_hooks_install.py --write</code></pre></li><li><p>Replace the example rules in <code>~/.config/context-overhead/guard/rules.json</code> with your own.</p></li></ol>
+<p>Skills and MCP servers stay as they are until you run their scripts. <code>SKILL.md</code> has the order.</p>
+<h2 id="check-it-works"><a class="anchor" href="#check-it-works" aria-hidden="true">#</a>Check it works</h2>
+<pre><code class="lang-sh">python3 &lt;skill&gt;/scripts/test_context_overhead.py    # ends with OK
+python3 &lt;skill&gt;/scripts/overhead_hooks_install.py   # ends with &quot;wired&quot;
+python3 &lt;skill&gt;/scripts/memory_guard.py check --tool bash --command &quot;npm publish&quot;</code></pre>
+<p>The last one prints the <code>package-publish</code> example rule. In a new session, ask the agent to write release notes: the <code>release-notes</code> rule should reach it.</p>
+<h2 id="uninstall"><a class="anchor" href="#uninstall" aria-hidden="true">#</a>Uninstall</h2>
+<pre><code class="lang-sh">python3 &lt;skill&gt;/scripts/overhead_hooks_install.py --uninstall --write
+rm -rf ~/.claude/skills/context-overhead</code></pre>
+<p>Your other hooks stay. Your rules stay too, in <code>~/.config/context-overhead/</code>; delete that folder when you no longer want them.</p>
+<ul><li><p><strong>MCP servers you turned off:</strong> <code>mcp_on_demand.py --on NAME</code>, or <code>/mcp</code> in a session. Do this before you delete the folder.</p></li><li><p><strong>Skills you hid:</strong> remove <code>skillOverrides</code> from <code>.claude/settings.local.json</code>, and <code>disable-model-invocation</code> from your own skills.</p></li></ul>
+<details>
+<summary><b>Per-harness locations</b></summary>
+<ul><li><p>Claude Code: <code>~/.claude/skills/context-overhead</code> (all projects), or <code>&lt;repo&gt;/.claude/skills/context-overhead</code>.</p></li><li><p>Antigravity: any fixed folder. The installer writes <code>~/.gemini/config/hooks.json</code> when <code>~/.gemini</code> exists; <code>--harness antigravity</code> forces it.</p></li><li><p>opencode, Codex: any fixed folder, for <code>overhead_check.py --measured</code>.</p></li></ul>
+</details>
+<details>
+<summary><b>Keep the rules in a repo</b></summary>
+<p>Rules shared by a team, or by several machines, belong in a repo:</p>
+<ol><li><p>Put them in <code>&lt;repo&gt;/guard/rules.json</code>, and budgets in <code>&lt;repo&gt;/guard/always-loaded.json</code>.</p></li><li><p>Point the scripts at the repo in <code>~/.config/context-overhead/config.env</code>:</p>
+<pre><code class="lang-sh">CONTEXT_OVERHEAD_ROOT=~/code/my-notes
+CONTEXT_OVERHEAD_WORKSPACES=~/code</code></pre></li></ol>
+<p>If the skill folder itself is inside that repo, step 2 is not needed. <code>overhead_paths.py</code> prints what is in use.</p>
+</details>
+<details>
+<summary><b>Limit the rules to some folders</b></summary>
+<p>Add a scope at the top of <code>rules.json</code>. The guard is silent everywhere else:</p>
+<pre><code class="lang-json">&quot;scope&quot;: {&quot;cwd&quot;: &quot;/code/(work|tools)(/|$)&quot;}</code></pre>
+</details>
+<details>
+<summary><b>What it writes</b></summary>
+<ul><li><p><code>overhead_hooks_install.py --write</code>: <code>settings.json</code> and <code>hooks.json</code>, each with a dated backup beside it, and the starter files when missing.</p></li><li><p><code>skills_on_demand.py --apply</code>: <code>.claude/settings.local.json</code> in each target workspace, and one line in each <code>SKILL.md</code> you listed as your own.</p></li><li><p><code>mcp_on_demand.py --apply</code>, <code>--on</code>, <code>--off</code>: the list of disabled servers in <code>~/.claude.json</code>, with one backup beside it.</p></li><li><p>The guard: which rules a session has seen, in <code>~/.cache/memory-guard/</code>.</p></li><li><p>No network access.</p></li></ul>
+</details>
+<div class="actions"><a class="btn" href="./">About context-overhead</a><a class="btn" href="https://github.com/drawcode/agnostic-skills/tree/main/skills/context-overhead" target="_blank" rel="noopener">Folder on GitHub</a></div></div>
+</main>
+<footer class="foot">
+  <div class="wrap">
+    <p>Made by <a href="https://drawcode.com">drawcode</a>, <a href="https://drawk.com">drawk</a> and <a href="https://drawlabs.com">drawlabs</a> · <a href="https://github.com/drawcode/agnostic-skills/blob/main/LICENSE" target="_blank" rel="noopener">MIT</a> · <a href="https://github.com/drawcode/agnostic-skills" target="_blank" rel="noopener">Source on GitHub</a></p>
+  </div>
+</footer>
+</body>
+</html>
