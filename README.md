@@ -38,6 +38,9 @@ Start each session smaller: rules arrive when they apply, and skills and MCP ser
 <a href="skills/index-tighten/"><img src="skills/index-tighten/assets/banner.svg" alt="index-tighten" width="100%"></a>
 Keep the markdown indexes your agent loads under a size budget. Lines move to an archive; none are deleted.
 
+<a href="skills/api-call-optimizer/"><img src="skills/api-call-optimizer/assets/banner.svg" alt="api-call-optimizer" width="100%"></a>
+Find the API calls a script makes one at a time or twice, fix them with a few standard patterns, and measure the difference.
+
 ### Test and show your app
 
 <a href="skills/device-testing/"><img src="skills/device-testing/assets/banner.svg" alt="device-testing" width="100%"></a>
