@@ -24,7 +24,7 @@ library only, no network. Each has `--help`. Checks only read; writing takes `--
 | `overhead_paths.py` | Prints which files the scripts use |
 
 What works where: files, skills, MCP and the hooks in Claude Code; the guard in Antigravity;
-`--measured` also reads opencode and Codex sessions. Another harness can call `memory_guard.py check`
+`--measured` also reads opencode and Codex sessions; hooks for those two are not built yet. Another harness can call `memory_guard.py check`
 from its own hook with the neutral JSON in its `--help`.
 
 ## Order of work
