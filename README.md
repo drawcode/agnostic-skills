@@ -57,6 +57,11 @@ Crop a recording to the app, cut the frozen stretches, scrub notification banner
 
 More are on the way.
 
+## Posts
+
+How the skills work, and what we measured: **[the Agnostic Skills series](https://drawcode.com/posts/series/agnostic-skills)**.
+New here? Start with [the tour of all eleven](https://drawcode.com/posts/agnostic-skills-portable-ai-agent-skills-repository).
+
 ## Install a skill
 
 1. **Copy the folder.** Put `skills/<name>/` where your harness looks for skills, and leave it there
