@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 220" width="960" height="220" role="img" aria-label="auto-thread: One goal, as many threads as it takes.">
+<title>auto-thread</title>
+<defs>
+<pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.2" fill="#ffffff" fill-opacity=".07"/></pattern>
+<radialGradient id="glow" cx="0.18" cy="0.5" r="0.45"><stop offset="0" stop-color="#43e5fb" stop-opacity=".22"/><stop offset="1" stop-color="#43e5fb" stop-opacity="0"/></radialGradient>
+<marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10z" fill="#9aa3ad"/></marker>
+</defs>
+<rect width="960" height="220" rx="20" fill="#0d1014"/>
+<rect width="960" height="220" rx="20" fill="url(#dots)"/>
+<rect width="960" height="220" rx="20" fill="url(#glow)"/>
+<rect x="1" y="1" width="958" height="218" rx="19" fill="none" stroke="#43e5fb" stroke-opacity=".3" stroke-width="2"/>
+<g transform="translate(36 20)">
+  <g fill="#11161c" stroke-width="2.5">
+    <rect x="10" y="26" width="62" height="84" rx="10" stroke="#9aa3ad" stroke-opacity=".6"/>
+    <rect x="89" y="26" width="62" height="84" rx="10" stroke="#9aa3ad" stroke-opacity=".6"/>
+    <rect x="168" y="26" width="62" height="84" rx="10" stroke="#43e5fb"/>
+  </g>
+  <g fill="#9aa3ad" fill-opacity=".55">
+    <rect x="21" y="40" width="40" height="5" rx="2"/><rect x="21" y="52" width="32" height="5" rx="2"/><rect x="21" y="64" width="38" height="5" rx="2"/>
+    <rect x="100" y="40" width="36" height="5" rx="2"/><rect x="100" y="52" width="40" height="5" rx="2"/><rect x="100" y="64" width="30" height="5" rx="2"/>
+    <rect x="179" y="40" width="40" height="5" rx="2"/><rect x="179" y="52" width="28" height="5" rx="2"/>
+  </g>
+  <g fill="#43e5fb"><rect x="21" y="86" width="40" height="12" rx="3"/><rect x="100" y="86" width="40" height="12" rx="3"/></g>
+  <path d="M188 88 l8 9 l16 -19" fill="none" stroke="#43e5fb" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M41 116 V132 H120 V122" fill="none" stroke="#43e5fb" stroke-width="3"/><path d="M113 124 L120 113 L127 124z" fill="#43e5fb"/>
+  <path d="M130 116 V132 H199 V122" fill="none" stroke="#43e5fb" stroke-width="3"/><path d="M192 124 L199 113 L206 124z" fill="#43e5fb"/>
+  <text x="120" y="164" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#43e5fb">iter 1 &#8594; 2 &#8594; done</text>
+</g>
+<text x="320" y="92" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="42" font-weight="700" fill="#f4f4f2">auto-thread</text>
+<text x="322" y="132" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif" font-size="20" fill="#9aa3ad">One goal, as many threads as it takes.</text>
+<rect x="322" y="156" width="112" height="26" rx="13" fill="#43e5fb" fill-opacity=".12" stroke="#43e5fb" stroke-opacity=".45"/>
+<text x="378" y="173" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#43e5fb">auto capture</text>
+<rect x="444" y="156" width="72" height="26" rx="13" fill="#43e5fb" fill-opacity=".12" stroke="#43e5fb" stroke-opacity=".45"/>
+<text x="480" y="173" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#43e5fb">handoff</text>
+<rect x="526" y="156" width="96" height="26" rx="13" fill="#43e5fb" fill-opacity=".12" stroke="#43e5fb" stroke-opacity=".45"/>
+<text x="574" y="173" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#43e5fb">thread cap</text>
+<rect x="632" y="156" width="136" height="26" rx="13" fill="#43e5fb" fill-opacity=".12" stroke="#43e5fb" stroke-opacity=".45"/>
+<text x="700" y="173" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#43e5fb">asks when stuck</text>
+</svg>

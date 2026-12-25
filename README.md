@@ -23,6 +23,9 @@ Browse the skills on the docs site: **[drawcode.github.io/agnostic-skills](https
 <a href="skills/thread-cost/"><img src="skills/thread-cost/assets/banner.svg" alt="thread-cost" width="100%"></a>
 See what each turn costs, get alerts in steps, and hand off before a thread gets expensive.
 
+<a href="skills/auto-thread/"><img src="skills/auto-thread/assets/banner.svg" alt="auto-thread" width="100%"></a>
+Give your agent a goal, and let it work through as many threads as it takes, with a handoff between each.
+
 <a href="skills/tiered-delegation/"><img src="skills/tiered-delegation/assets/banner.svg" alt="tiered-delegation" width="100%"></a>
 Route each piece of work to the cheapest model tier that can finish it, with lean subagent profiles.
 

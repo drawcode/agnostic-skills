@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>auto-thread · agnostic-skills</title>
+<meta name="description" content="Give your agent a goal, and let it work through as many threads as it takes.">
+<meta property="og:title" content="auto-thread · agnostic-skills">
+<meta property="og:description" content="Give your agent a goal, and let it work through as many threads as it takes.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://drawcode.github.io/agnostic-skills/skills/auto-thread/">
+<link rel="canonical" href="https://drawcode.github.io/agnostic-skills/skills/auto-thread/">
+<meta name="theme-color" content="#0d1014">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../site.css">
+</head>
+<body style="--accent: #43e5fb">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../../index.html"><span class="dot" aria-hidden="true"></span>agnostic-skills</a>
+    <nav aria-label="Site"><a href="../../index.html#skills">Skills</a><a href="../../index.html#install-a-skill">Install</a><a href="../../authoring.html">Authoring</a><a class="gh" href="https://github.com/drawcode/agnostic-skills" target="_blank" rel="noopener">GitHub</a></nav>
+  </div>
+</header>
+<main id="main" class="wrap">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="../../index.html">Home</a><span>/</span><a href="../../index.html#skills">Skills</a><span>/</span>auto-thread</nav>
+<h1 class="sr-only">auto-thread</h1>
+<div class="prose"><p align="center"><img src="assets/banner.svg" alt="auto-thread" width="100%"></p>
+<div class="actions"><a class="btn primary" href="install.html">Install guide</a><a class="btn" href="https://github.com/drawcode/agnostic-skills/tree/main/skills/auto-thread" target="_blank" rel="noopener">Folder on GitHub</a><a class="btn" href="https://github.com/drawcode/agnostic-skills/blob/main/skills/auto-thread/SKILL.md" target="_blank" rel="noopener">SKILL.md</a></div>
+<p><strong>Give your agent a goal, and let it work through as many threads as it takes.</strong></p>
+<ul><li><p>Long goals outlast one thread, and an agent cannot clear its own chat.</p></li><li><p>A small runner does it instead: each thread works, writes a handoff, and a fresh one picks it up.</p></li><li><p>It stops when the goal is done, when it needs you, or at the thread cap you set.</p></li></ul>
+<h2 id="quick-start"><a class="anchor" href="#quick-start" aria-hidden="true">#</a>Quick start</h2>
+<ol><li><p>Copy the folder into your harness: <a href="../../#install-a-skill">install a skill</a>.</p></li><li><p>Ask your agent:</p>
+<blockquote><p>auto thread iterate until the test suite passes on both platforms, up to 5 threads</p></blockquote></li><li><p>Ask "how is it going" whenever you like, or say "stop".</p></li></ol>
+<p>Or start it yourself:</p>
+<pre><code class="lang-sh">python3 &lt;skill&gt;/scripts/auto_thread.py start --goal &quot;The test suite passes&quot; --check &quot;make test&quot; --max-threads 5</code></pre>
+<h2 id="whats-inside"><a class="anchor" href="#whats-inside" aria-hidden="true">#</a>What's inside</h2>
+<div class="table-wrap"><table><thead><tr><th>Script / file</th><th>What it does</th></tr></thead><tbody><tr><td><code>scripts/auto_thread.py</code></td><td>The runner, its commands, and the hook its threads use</td></tr><tr><td><code>scripts/ctx_replay.py</code></td><td>Prices context limits on your own past threads: reads local files, uses no tokens</td></tr><tr><td><code>scripts/test_auto_thread.py</code></td><td>Self-test with fake agents: no tokens, about 10 seconds</td></tr></tbody></table></div>
+<h2 id="how-a-run-goes"><a class="anchor" href="#how-a-run-goes" aria-hidden="true">#</a>How a run goes</h2>
+<ol><li><p>The first thread reads your goal, and a handoff if you have one.</p></li><li><p>It works until its context limit, then captures what the next thread needs.</p></li><li><p>The runner starts the next thread from that handoff.</p></li><li><p>A thread says it is done, and your <code>--check</code> command confirms it.</p></li></ol>
+<h2 id="what-it-costs"><a class="anchor" href="#what-it-costs" aria-hidden="true">#</a>What it costs</h2>
+<p>About the same as one long thread, if handoffs are lean. You get work that carries on without you, not a smaller bill.</p>
+<p>The same 80-step job, run once each way (Sonnet 5.6, list prices, all 80 answers right every time):</p>
+<div class="table-wrap"><table><thead><tr><th></th><th>Threads</th><th>Cache read</th><th>New tokens</th><th>Cost</th><th>Time</th></tr></thead><tbody><tr><td>One thread, auto-compacted once</td><td>1</td><td>14.4M</td><td>589K</td><td>$4.13</td><td>5.8 min</td></tr><tr><td>200K limit (default)</td><td>4</td><td>11.3M</td><td>618K</td><td>$3.90</td><td>6.6 min</td></tr><tr><td>100K limit</td><td>7</td><td>9.0M</td><td>663K</td><td>$3.89</td><td>8.2 min</td></tr></tbody></table></div>
+<details>
+<summary><b>When it costs more</b></summary>
+<ul><li><p>That job needed almost no re-reading. In real work a new thread reads files before its first edit: a median of 57K tokens in our own threads.</p></li><li><p>Replaying those threads as goals of about 800K tokens, a 200K limit came to 117% of one auto-compacting thread. With a 20K warm-up it came to 98%.</p></li><li><p>So keep handoffs exact: the few files and lines the next step needs, and what not to read again. The runner asks each thread for that.</p></li><li><p>Try it on your own threads:</p>
+<pre><code class="lang-sh">python3 &lt;skill&gt;/scripts/ctx_replay.py
+python3 &lt;skill&gt;/scripts/ctx_replay.py --warmup-k 20</code></pre>
+<p>It is a model. It assumes the same steps either way, and it gives compacting no re-reading at all.</p></li></ul>
+</details>
+<details>
+<summary><b>Change it while it runs</b></summary>
+<pre><code class="lang-sh">python3 &lt;skill&gt;/scripts/auto_thread.py status
+python3 &lt;skill&gt;/scripts/auto_thread.py set --max-threads 8
+python3 &lt;skill&gt;/scripts/auto_thread.py stop            # capture first, then stop
+python3 &lt;skill&gt;/scripts/auto_thread.py resume --note &quot;use the staging key&quot;</code></pre>
+</details>
+<details>
+<summary><b>What a thread may do</b></summary>
+<ul><li><p>It follows your harness's permission rules. Nobody is there to answer a prompt, so anything that would ask is denied.</p></li><li><p>It will not publish, pay, message people or delete data unless your goal says so. It stops and asks you.</p></li><li><p>Modes that skip permission checks are refused.</p></li></ul>
+</details>
+<details>
+<summary><b>Harnesses</b></summary>
+<ul><li><p><strong>Claude Code:</strong> full support, with the CLI or the VS Code extension alone.</p></li><li><p><strong>Others:</strong> any agent with a one-shot command, through <code>--agent-cmd</code>. There is no context hook there, so each thread does one iteration and hands off.</p></li></ul>
+</details>
+<details>
+<summary><b>Limits and traps</b></summary>
+<ul><li><p>Threads run on your machine. Sleep pauses them, and a restart needs a <code>resume</code>.</p></li><li><p>Every thread pays for its own context. Set <code>--budget-usd</code> on a long goal.</p></li><li><p>Do not edit the same files in another chat while a run is active.</p></li></ul>
+</details>
+<h2 id="files"><a class="anchor" href="#files" aria-hidden="true">#</a>Files</h2>
+<ul><li><p><a href="https://github.com/drawcode/agnostic-skills/blob/main/skills/auto-thread/SKILL.md" target="_blank" rel="noopener"><code>SKILL.md</code></a>: what the agent reads</p></li><li><p><a href="install.html"><code>INSTALL.md</code></a>: install, config and uninstall</p></li></ul>
+<p><sub>Part of <a href="../../">agnostic-skills</a> · MIT</sub></p></div>
+<nav class="pager" aria-label="More skills"><a href="../api-call-optimizer/"><span>Previous</span>api-call-optimizer</a><a class="next" href="../deterministic-scripts/"><span>Next</span>deterministic-scripts</a></nav>
+</main>
+<footer class="foot">
+  <div class="wrap">
+    <p>Made by <a href="https://drawcode.com">drawcode</a>, <a href="https://drawk.com">drawk</a> and <a href="https://drawlabs.com">drawlabs</a> · <a href="https://github.com/drawcode/agnostic-skills/blob/main/LICENSE" target="_blank" rel="noopener">MIT</a> · <a href="https://github.com/drawcode/agnostic-skills" target="_blank" rel="noopener">Source on GitHub</a></p>
+  </div>
+</footer>
+</body>
+</html>
