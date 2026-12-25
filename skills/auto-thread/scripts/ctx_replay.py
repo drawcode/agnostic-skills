@@ -26,14 +26,24 @@ import argparse
 import glob
 import json
 import os
+import re
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
 
-CAPTURE = (8, 1500, 700)   # requests, growth and output of each: measured on real captures
+CAPTURE = (8, 3200, 1100)   # requests, growth and output of each: median of eight captures in real runs
 WARMUP_OUT = 300
 COMPACT = (14000, 5000)    # what a compact keeps on top of the start, and the summary's output
 EDITS = ("Edit", "Write", "NotebookEdit")
+# Many threads edit through the shell and never call an edit tool.
+SHELL_EDIT = re.compile(r"\bsed -i|\bgit (commit|apply|merge)\b|\.write(_text)?\(|\bcat >+ ?(?!/dev/)[^|;&]*<<")
+
+
+def edits(block):
+    if not isinstance(block, dict) or block.get("type") != "tool_use":
+        return False
+    return block.get("name") in EDITS or (
+        block.get("name") == "Bash" and bool(SHELL_EDIT.search(str((block.get("input") or {}).get("command") or ""))))
 
 
 def read_thread(path):
@@ -56,8 +66,7 @@ def read_thread(path):
                     order.append(key)
                 seen[key] = [u.get(k) or 0 for k in ("input_tokens", "cache_read_input_tokens",
                                                      "cache_creation_input_tokens", "output_tokens")]
-                if warm is None and any(isinstance(b, dict) and b.get("type") == "tool_use" and b.get("name") in EDITS
-                                        for b in msg.get("content") or []):
+                if warm is None and any(edits(b) for b in msg.get("content") or []):
                     warm = (max(0, sum(seen[key][:3]) - sum(seen[order[0]][:3])), len(order))
     except OSError:
         pass

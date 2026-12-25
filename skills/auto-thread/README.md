@@ -32,7 +32,7 @@ python3 <skill>/scripts/auto_thread.py start --goal "The test suite passes" --ch
 ## How a run goes
 
 1. The first thread reads your goal, and a handoff if you have one.
-2. It works until its context limit, then captures what the next thread needs.
+2. It works until its context limit, with a heads-up on the way, then captures what the next thread needs.
 3. The runner starts the next thread from that handoff.
 4. A thread says it is done, and your `--check` command confirms it.
 
@@ -56,9 +56,9 @@ A handoff holds exactly what the next step needs, and you can read and correct i
 <details>
 <summary><b>When it saves less</b></summary>
 
-- That job needed almost no re-reading. In real work a new thread reads files before its first edit: a median of 57K tokens in our own threads.
-- Replaying those threads as goals of about 800K tokens, a 160K limit cost 79% of one growing thread, and 60% with a 20K warm-up.
-- Against a thread that auto-compacts at 370K it came to 132%, and 101% with a 20K warm-up.
+- That job needed almost no re-reading. In real work a new thread reads files before its first edit: a median of 45K tokens in our own threads.
+- Replaying those threads as goals of about 800K tokens, a 160K limit cost 71% of one growing thread, and 60% with a 20K warm-up.
+- Against a thread that auto-compacts at 370K it came to 120%, and 102% with a 20K warm-up.
 - So keep handoffs exact: the few files and lines the next step needs, and what not to read again. The runner asks each thread for that.
 - Try it on your own threads:
 

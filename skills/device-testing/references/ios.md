@@ -45,6 +45,8 @@
 - **No `sudo` needed.** On iOS 17+ pymobiledevice3 falls back to a userspace tunnel by itself.
 - **pymobiledevice3 commands disagree on `--udid`** (`core-device` has none), so the backend selects
   the phone with `PYMOBILEDEVICE3_UDID` for every call.
+- **What an app logged earlier:** `syslog collect OUT.logarchive --start-time <unix>` gets past logs. If the Mac's `log show` says
+  "unsupported (version 6)", the phone's iOS is newer than the Mac: a small tracev3 reader (blocks are LZBITMAP, `ZBM`) still gives the text.
 - **The syslog is huge.** An app process logs tens of thousands of lines a minute, mostly DEBUG from
   CoreMotion, CoreLocation and networking. The collector drops DEBUG (`DEVICE_IOS_SYSLOG_ARGS`);
   the app's own log arrives at NOTICE from its own image, e.g. `<App>{<EngineFramework>}`.
