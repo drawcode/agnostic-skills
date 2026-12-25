@@ -1,10 +1,22 @@
 {
  "_comment": "USD per million tokens, Anthropic first-party API list prices. Cache writes are priced off input: 5m TTL = input x cache_write_5m_mult, 1h TTL = input x cache_write_1h_mult. 'fast' multiplies every rate (fast mode). 'long' is a higher tier applied when one request's prompt (input + cache read + cache write) exceeds long_threshold tokens. Model ids match exactly or as '<key>-...' (longest key first) after stripping a date suffix, [1m] tag and provider prefix; 'exact': true disables the '<key>-...' match. Update as_of when prices change. Per-model overrides: cache_write_5m / cache_write_1h set an absolute rate (OpenAI's 30m / 12h writes map here), cache_write_mult replaces the global multipliers. 'changes': [{\"from\": \"YYYY-MM-DD\", <rates>}] overrides rates for requests on or after that date (intro prices that step up). Prompt-cache lifetime: top-level cache_ttl_min (minutes, default 60 = Anthropic's 1h cache); a model's cache_ttl_min overrides it. thread_cost_alert.py uses it for the idle-gap note and the context warning unless thread_cache_ttl_min is set.",
- "as_of": "2026-11-16",
+ "as_of": "2026-12-24",
  "cache_write_5m_mult": 1.25,
  "cache_write_1h_mult": 2.0,
  "cache_ttl_min": 60,
  "models": {
+  "claude-fable-5-2": {
+   "input": 8.0,
+   "output": 40.0,
+   "cache_read": 0.2,
+   "fast": 2.0
+  },
+  "claude-mythos-5-2": {
+   "input": 8.0,
+   "output": 40.0,
+   "cache_read": 0.2,
+   "fast": 2.0
+  },
   "claude-fable-5-1": {
    "input": 10.0,
    "output": 50.0,
@@ -25,6 +37,12 @@
    "output": 50.0,
    "cache_read": 1.0
   },
+  "claude-opus-5-6": {
+   "input": 4.0,
+   "output": 20.0,
+   "cache_read": 0.2,
+   "fast": 2.0
+  },
   "claude-opus-5-5": {
    "input": 4.0,
    "output": 20.0,
@@ -43,10 +61,15 @@
    "cache_read": 0.5,
    "fast": 2.0
   },
+  "claude-sonnet-5-6": {
+   "input": 2.0,
+   "output": 10.0,
+   "cache_read": 0.1
+  },
   "claude-sonnet-5-5": {
    "input": 2.0,
    "output": 10.0,
-   "cache_read": 0.2
+   "cache_read": 0.1
   },
   "claude-sonnet-5": {
    "input": 2.0,
