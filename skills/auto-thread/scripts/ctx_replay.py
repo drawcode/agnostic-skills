@@ -3,15 +3,15 @@
 
 Part of the auto-thread skill. Reads local transcripts only, calls nothing, and prints totals, never text.
 It takes the real growth and output of every request, joins your threads into long goals, and prices each
-goal two ways: as one long thread that auto-compacts when it is nearly full, and split into threads at each
-limit. A split adds a capture (8 requests) at the end of each thread, and a start plus a warm-up at the
+goal split at each limit, against one long thread: one that keeps growing (auto-compact off, or not reached
+yet), and one that auto-compacts. "Tokens" counts all of them, cached or not. A split adds a capture (8 requests) at the end of each thread, and a start plus a warm-up at the
 beginning of the next. A compact adds one summary, and no warm-up, which flatters it if you see re-reading.
 
 It is a model, not a bill: it assumes the work takes the same steps either way, and a warm cache. The first
 line compares it with what the same threads cost at these prices, so you can see how far off it is.
 
 Usage: ctx_replay.py [--limits 100,150,200,...] [--days 45] [--files 250] [--json]
-  --limits K,K,...   context limits to try, in thousands of tokens (100,120,150,175,200,225,250,300,400)
+  --limits K,K,...   context limits to try, in thousands of tokens (100,130,160,200,250,300)
   --goal-k K         join threads until a goal has grown this much (700)
   --start-k K        context a fresh headless thread starts with (25); a chat starts higher
   --warmup-k K       what a thread reads before its first edit; default: the median of your own threads
@@ -75,7 +75,7 @@ def steps(thread):
 
 
 def price(work, limit, start, warm, warm_requests, usd):
-    """(cost, threads) of one goal; limit None is one thread that never clears."""
+    """(cost, threads) of one goal; limit None is one thread that keeps growing."""
     _, write, read, output = usd
     ctx, cost, threads = start, start * write, 1
     for grow, out in work:
@@ -119,7 +119,7 @@ def numbers(text, name, count=None):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--limits", default="100,120,150,175,200,225,250,300,400")
+    p.add_argument("--limits", default="100,130,160,200,250,300")
     p.add_argument("--goal-k", type=float, default=700)
     p.add_argument("--start-k", type=float, default=25)
     p.add_argument("--warmup-k", type=float)
@@ -163,14 +163,17 @@ def main():
     actual = sum(r[0] * usd[0] + r[1] * usd[2] + r[2] * usd[1] + r[3] * usd[3] for t in threads for r in t)
     modelled = sum(price(steps(t), None, sum(t[0][:3]), 0, 1, usd)[0] for t in threads)
     long = [compacting(g, a.compact_k * 1000, start, usd) for g in goals]
-    base = sum(c for c, _ in long)
+    base, each = sum(c for c, _ in long), [1, 1, 1, 1]
+    grow_cost, grow_tokens = (sum(price(g, None, start, 0, 1, p)[0] for g in goals) for p in (usd, each))
     rows = []
     for k in limits:
         if k * 1000 < start + warm + 20000:
-            rows.append({"limit_k": k, "cost": None, "threads": None})  # no room left to work
+            rows.append({"limit_k": k, "cost": None, "tokens": None, "cost_vs_compacting": None, "threads": None})  # no room left to work
             continue
         got = [price(g, k * 1000, start, warm, warm_requests, usd) for g in goals]
-        rows.append({"limit_k": k, "cost": round(sum(c for c, _ in got) / base, 3),
+        rows.append({"limit_k": k, "cost": round(sum(c for c, _ in got) / grow_cost, 3),
+                     "tokens": round(sum(price(g, k * 1000, start, warm, warm_requests, each)[0] for g in goals) / grow_tokens, 3),
+                     "cost_vs_compacting": round(sum(c for c, _ in got) / base, 3),
                      "threads": round(sum(n for _, n in got) / len(goals), 1)})
     out = {"threads": len(threads), "requests": sum(map(len, threads)), "goals": len(goals),
            "compacts_per_goal": round(sum(n for _, n in long) / len(goals), 1),
@@ -184,10 +187,12 @@ def main():
           f"{out['model_vs_actual']:.0%} of their real tokens' cost")
     print(f"{out['goals']} goals of ~{out['goal_growth_k']}K tokens each; a new thread starts at {a.start_k:g}K and "
           f"warms up with {out['warmup_k']:g}K over {warm_requests} requests")
-    print(f"the long thread auto-compacts at {a.compact_k:g}K, {out['compacts_per_goal']:g} times per goal\n")
-    print("limit   cost against one long thread   threads per goal")
+    print(f"a thread that auto-compacts does so at {a.compact_k:g}K, {out['compacts_per_goal']:g} times per goal\n")
+    print("        against one growing thread    against one that")
+    print("limit   cost      tokens              auto-compacts: cost    threads per goal")
     for r in rows:
-        print(f"{r['limit_k']:4g}K   " + (f"{r['cost']:>5.0%}                           {r['threads']:g}" if r["cost"]
+        print(f"{r['limit_k']:4g}K   " + (f"{r['cost']:>4.0%}      {r['tokens']:>4.0%}                {r['cost_vs_compacting']:>4.0%}"
+                                          f"                   {r['threads']:g}" if r["cost"]
                                           else "no room to work after the warm-up"))
     return 0
 

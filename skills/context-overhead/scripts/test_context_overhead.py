@@ -93,10 +93,29 @@ class Skill(unittest.TestCase):
         self.run_script("memory_guard.py", "reset", stdin=json.dumps({"session_id": "s1"}))
         self.assertTrue(self.guard(notes))
 
+    def test_prompt_rules_skip_attached_blocks(self):
+        self.run_script("overhead_hooks_install.py", "--write")
+
+        def fires(prompt):
+            return bool(self.guard({"hook_event_name": "UserPromptSubmit", "prompt": prompt}))
+        for tag in ("system-reminder", "browser_instruction", "ide_opened_file", "ide_selection", "task-notification",
+                    'agent-message from="a1"', 'cross-session-message from="s2"'):
+            self.assertFalse(fires(f"<{tag}>\nwrite the release notes\n</{tag.split()[0]}>\nfix the login bug"), tag)
+        self.assertTrue(fires("<ide_opened_file>a.md</ide_opened_file>\nwrite the release notes\n<system-reminder>x</system-reminder>"))
+        self.run_script("memory_guard.py", "reset", stdin=json.dumps({"session_id": "s1"}))
+        self.assertTrue(fires('see below\n<pasted_content id="1">write the release notes</pasted_content>'))
+
     def test_broken_rules_warn_and_never_block(self):
         write(self.root / "guard" / "rules.json", "{broken")
         self.assertIn("rules not applied", self.guard({"hook_event_name": "UserPromptSubmit", "prompt": "hi"})["systemMessage"])
         self.run_script("memory_guard.py", "lint", code=2)
+        slow = {"id": "slow", "when": {"command": "(?s)(?=.*mp4).*ffmpeg"}, "rule": "x", "examples": {
+            "violate": [{"tool": "bash", "args": {"command": "ffmpeg a.mp4"}}], "clean": [{"tool": "bash", "args": {"command": "ls"}}]}}
+        write(self.root / "guard" / "rules.json", {"rules": [slow]})
+        self.assertIn("slow regex", self.run_script("memory_guard.py", "lint", code=1))
+        slow["when"]["command"] = "(?s)^(?=.*mp4).*ffmpeg"
+        write(self.root / "guard" / "rules.json", {"rules": [slow]})
+        self.run_script("memory_guard.py", "lint")
 
     def test_root_and_settings_order(self):
         def got(key, **env):

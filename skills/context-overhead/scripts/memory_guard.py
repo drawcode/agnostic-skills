@@ -9,7 +9,7 @@ Usage:
   memory_guard.py check [--format plain|json|claude] [--mode advise|enforce] [--no-state] < event.json
   memory_guard.py check --tool bash --command 'git push' --cwd /path
   memory_guard.py check --prompt 'review my branch'
-  memory_guard.py lint              # rules.json is valid: ids, regexes, sources, examples, sizes
+  memory_guard.py lint              # rules.json is valid: ids, regexes and their speed, sources, examples, sizes
   memory_guard.py test              # every example fires (violate) or stays quiet (clean)
   memory_guard.py reset < event.json  # SessionStart hook after a compact: "once" rules may fire again
   memory_guard.py list              # one line per rule
@@ -20,7 +20,8 @@ Event JSON (neutral, any harness):
   {"kind":"prompt","text":"review my ...","cwd":"/x","session":"s1"}
 A Claude Code hook payload (hook_event_name, tool_name, tool_input, prompt, session_id) is detected
 and accepted as is. Tool names and argument keys are normalized (Bash/shell -> bash, file_path/filePath
--> path, content/newString -> text).
+-> path, content/newString -> text). Prompt rules see what the user typed or pasted: blocks the harness adds
+(ATTACHED: open file, selection, browser notes, task and agent messages) are cut before matching.
 
 Standing grants (kind "standing"): a scoped pre-approval (branch, cwd, expiry) that suppresses the rule ids in
 `grants` while its `when` matches, e.g. a standing push OK on one MR branch. Branch is read lazily
@@ -61,6 +62,8 @@ STATE_DIR = paths.state_dir()
 EFFECTS = ("inject", "ask", "block")
 MAX_RULE_CHARS = 260
 MAX_PIN_CHARS = 130
+SLOW_TEXT = "x = a.b /c -d 'e'\n" * 1200  # about 20K characters, a long but normal script
+SLOW_SECONDS = 0.2  # CPU time; a hook that runs past its timeout delivers no rule at all
 
 TOOL_ALIASES = {
     "bash": "bash", "shell": "bash", "run_shell_command": "bash", "execute_bash": "bash",
@@ -69,6 +72,10 @@ TOOL_ALIASES = {
     "replace": "edit", "apply_patch": "edit",
     "agent": "task", "task": "task", "subagent": "task",
 }
+
+# Blocks a harness puts into the prompt text; the user did not write them. Pasted text stays: the user chose it.
+ATTACHED = re.compile(r"<(system-reminder|browser_instruction|ide_opened_file|ide_selection|task-notification|agent-message|"
+                      r"cross-session-message)(?:\s[^>]*)?>.*?</\1>", re.S)
 
 
 def die(msg, code=2):
@@ -100,6 +107,11 @@ def tool_name(name):
     return TOOL_ALIASES.get(name, name)
 
 
+def typed(text):
+    """The prompt without the blocks the harness attached."""
+    return ATTACHED.sub("", text).strip()
+
+
 def normalize(raw):
     """Neutral or Claude-style payload -> flat event dict."""
     ev = {"kind": "tool", "tool": "", "command": "", "path": "", "text": "", "prompt": "",
@@ -109,7 +121,7 @@ def normalize(raw):
     hook = raw.get("hook_event_name")
     if hook == "UserPromptSubmit" or raw.get("kind") == "prompt":
         ev["kind"] = "prompt"
-        ev["prompt"] = first(raw, ["prompt", "text"])
+        ev["prompt"] = typed(first(raw, ["prompt", "text"]))
     else:
         name = raw.get("tool") or raw.get("tool_name") or ""
         args = raw.get("args") or raw.get("tool_input") or {}
@@ -313,9 +325,16 @@ def check_regexes(rule, errs):
     for key in ("when", "unless"):
         for field, pat in (rule.get(key) or {}).items():
             try:
-                re.compile(pat)
+                rx = re.compile(pat)
             except re.error as exc:
                 errs.append(f"{rule['id']}: bad regex in {key}.{field}: {exc}")
+                continue
+            t0 = time.process_time()
+            rx.search(SLOW_TEXT)
+            spent = time.process_time() - t0
+            if spent > SLOW_SECONDS:
+                errs.append(f"{rule['id']}: slow regex in {key}.{field}: {spent:.1f} s on {len(SLOW_TEXT)} characters "
+                            "(start a pattern that opens with .* or (?=.*) with ^)")
     if rule.get("tool"):
         try:
             re.compile(rule["tool"])
