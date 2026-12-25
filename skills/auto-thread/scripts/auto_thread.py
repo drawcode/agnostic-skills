@@ -61,6 +61,7 @@ HARD_CAP = 50
 MAX_THREADS = 3
 CTX_K = 160            # fewest tokens sit at 130 to 170; below 140 a heavy warm-up eats the saving
 ROOM_K = 80            # least growth a thread gets, whatever it loads at the start
+HEADS_UP_K = 40        # this long before the limit, a thread is told to open nothing big
 ACTIVE = ("starting", "running", "waiting")
 STATUSES = ("continue", "done", "blocked")
 MODES = ("auto", "acceptEdits", "dontAsk")
@@ -249,6 +250,8 @@ def build_prompt(run, n, cap, hooks=True):
             "capture.")
     lines += ["", "How to work:",
               f"- {size}",
+              "- Land finished work as you go: commit it, and merge it where the goal allows. Do not save that for a "
+              "later thread; the run can end at its cap.",
               "- Where a choice is reversible, take the sensible one and record it in the handoff. If only the owner "
               "can decide, finish everything else first, then report blocked with the question.",
               "- The goal is your whole authority. Do not publish or release to the public, pay, message people, "
@@ -267,7 +270,8 @@ def build_prompt(run, n, cap, hooks=True):
               f"   {report_command()} --status blocked --handoff <absolute path> --note \"<the question, or what is needed>\"",
               "Report done only for what you verified yourself. The next thread starts from the handoff alone."]
     if n >= cap:
-        lines += ["", "This is the last thread the cap allows. If work will remain, leave the handoff ready for the owner."]
+        lines += ["", "This is the last thread the cap allows. Land what is already finished before you start anything new. "
+                  "If work will remain, leave the handoff ready for the owner."]
     return "\n".join(lines) + "\n"
 
 
@@ -336,8 +340,9 @@ def custom_command(run, prompt_file, prompt, name):
 
 def read_log(path):
     """The facts the runner needs from a stream-json log; harmless on plain text."""
-    out = {"cost": None, "result": None, "is_error": False, "reset": None, "limited": False, "tokens": None}
-    seen, peak, usage = set(), 0, {}
+    out = {"cost": None, "result": None, "is_error": False, "reset": None, "limited": False, "tokens": None,
+           "subagents": None, "models": None}
+    seen, peak, usage, models = set(), 0, {}, {}
     try:
         with open(path, encoding="utf-8", errors="replace") as f:
             for line in f:
@@ -361,13 +366,23 @@ def read_log(path):
                 elif o.get("type") == "result":
                     out.update(result=str(o.get("result") or ""), is_error=bool(o.get("is_error")),
                                cost=o.get("total_cost_usd"))
-                    usage = o.get("usage") or {}
+                    usage, models = o.get("usage") or {}, o.get("modelUsage") or {}
     except OSError:
         pass
     if seen:
         out["tokens"] = {"requests": len(seen), "peak": peak, "read": usage.get("cache_read_input_tokens") or 0,
                          "written": (usage.get("cache_creation_input_tokens") or 0) + (usage.get("input_tokens") or 0),
                          "out": usage.get("output_tokens") or 0}
+        # `usage` is the main thread alone; `modelUsage` is everything the cost covers.
+        def rest(*keys):
+            return sum(m.get(k) or 0 for m in models.values() for k in keys)
+        sub = {"read": rest("cacheReadInputTokens") - out["tokens"]["read"],
+               "written": rest("cacheCreationInputTokens", "inputTokens") - out["tokens"]["written"],
+               "out": rest("outputTokens") - out["tokens"]["out"]}
+        if sub["out"] > 0:
+            out["subagents"] = {k: max(0, v) for k, v in sub.items()}
+    if models:
+        out["models"] = {name: round(m.get("costUSD") or 0, 4) for name, m in models.items()}
     text = out["result"] or ""
     # Only a failed turn counts: a warning, or extra usage taking over, is not a stop.
     # A spend cap or an empty balance does not come back by itself in hours: let the run stall with that text.
@@ -380,7 +395,7 @@ def add_tokens(a, b):
     """Two parts of one thread, before and after a usage limit."""
     if not a or not b:
         return a or b
-    return {k: max(a[k], b[k]) if k == "peak" else a[k] + b[k] for k in a}
+    return {k: max(a[k], b[k]) if k == "peak" else a.get(k, 0) + b.get(k, 0) for k in {**a, **b}}
 
 
 def end_process(proc):
@@ -489,7 +504,8 @@ class Runner:
         while True:
             facts = self.process(n, attempt, name, session, prompt)
             rec["cost"] = round((rec["cost"] or 0) + (facts["cost"] or 0), 4)
-            rec["tokens"] = add_tokens(rec.get("tokens"), facts["tokens"])
+            for k in ("tokens", "subagents", "models"):
+                rec[k] = add_tokens(rec.get(k), facts[k])
             rep = load(os.path.join(self.d, f"report-{n}.json"))
             if rep or not facts["limited"] or facts["ended_by"] or attempt >= 20:
                 break
@@ -690,6 +706,12 @@ def describe(run):
         if k:
             lines.append(f"     {k['requests']} requests, peak context {short(k['peak'])}; tokens: {short(k['read'])} "
                          f"cache read, {short(k['written'])} new, {short(k['out'])} out")
+        k, models = t.get("subagents"), t.get("models") or {}
+        if k:
+            lines.append(f"     subagents, on top: {short(k['read'])} cache read, {short(k['written'])} new, "
+                         f"{short(k['out'])} out" + (". Cost by model: " + ", ".join(
+                             f"{m} ~${usd:.2f}" for m, usd in sorted(models.items(), key=lambda x: -x[1]))
+                             if len(models) > 1 else ""))
         if t.get("session"):
             lines.append(f"     open: vscode://anthropic.claude-code/open?session={t['session']}"
                          f"  or  claude --resume {t['session']}")
@@ -864,6 +886,16 @@ CAPTURE_NOW = ("{why} Start nothing new. Finish or safely park the step you are 
                "(or done / blocked if that is true).")
 
 
+HEADS_UP = ("For planning only, not the limit: context is ~{now:.0f}K of {limit:.0f}K. Keep working toward the goal at the "
+            "same pace; there is room for about {left:.0f}K more. If you can choose what comes next, finish and land what "
+            "you have already read up on before opening a new area. Do not capture, report or wind down until a later "
+            "message says \"Context limit reached\".")
+
+
+def context_note(text):
+    return {"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": text}}
+
+
 def hook_output(payload, d, n):
     if payload.get("agent_id") or "/subagents/" in str(payload.get("transcript_path") or "").replace("\\", "/"):
         return None
@@ -889,13 +921,15 @@ def hook_output(payload, d, n):
         limit = max(limit, first / 1000 + ROOM_K)
         # Again every 20K, in case the first one got lost in a long step.
         if now / 1000 >= max(limit, state.get("told_k", 0) + 20):
-            state["told_k"] = now / 1000
+            state["told_k"], state["heads_up"] = now / 1000, True
             why = f"Context limit reached: ~{now / 1000:.0f}K tokens (limit {limit:.0f}K)."
+        elif now / 1000 >= limit - HEADS_UP_K and not state.get("heads_up"):
+            save(path, dict(state, heads_up=True))
+            return context_note(HEADS_UP.format(now=now / 1000, limit=limit, left=limit - now / 1000))
     if not why:
         return None
     save(path, state)
-    return {"hookSpecificOutput": {"hookEventName": "PostToolUse",
-                                   "additionalContext": CAPTURE_NOW.format(why=why, cmd=report_command())}}
+    return context_note(CAPTURE_NOW.format(why=why, cmd=report_command()))
 
 
 def cmd_hook(_args):

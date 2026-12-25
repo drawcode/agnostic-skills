@@ -42,7 +42,7 @@ An environment variable with the same name in capitals wins, and a flag wins ove
 | `auto_thread_max_threads` | 3 | new threads per run (1 to 50) |
 | `auto_thread_ctx_k` | 160 | context, in thousands of tokens, at which a thread captures |
 | `auto_thread_budget_usd` | off | no new thread past this estimated cost |
-| `auto_thread_thread_hours` | 6 | longest one thread may run |
+| `auto_thread_thread_hours` | 6 | longest one thread may run; waiting for a usage limit does not count, and the clock starts again after it |
 | `auto_thread_permission_mode` | auto | `auto`, `acceptEdits` or `dontAsk` |
 | `auto_thread_capture_step`, `auto_thread_capture_step_file` | write a handoff | how your setup captures its work |
 | `auto_thread_agent_cmd` | Claude Code | another agent's one-shot command |

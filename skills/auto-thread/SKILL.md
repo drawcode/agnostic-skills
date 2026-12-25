@@ -34,7 +34,8 @@ small runner outside the chat does it: start a thread, wait for its handoff, sta
    ```
 
    The cap: "up to 5 threads" is 5, "3-5 threads" is 5, no number is the default of 3. This chat is
-   not counted.
+   not counted. A goal with many parts will hit the cap: put the parts in order, and say each one is merged or
+   saved before the next begins, so a capped run still leaves finished work.
 5. **Watch it for free.** Run `auto_thread.py wait <run>` as a background command: it costs no
    tokens and returns when the run ends. Then tell the owner how it ended.
 6. **Leave the work to the run.** Do not edit the same files from this chat while it is active.
@@ -47,7 +48,7 @@ thread, permissions, model, folder), each with how to change it. Give the owner 
 
 | The owner says | Run |
 |---|---|
-| "how is it going" | `status [RUN]` (threads, tokens, peak context, cost, handoff, a link to open each thread) |
+| "how is it going" | `status [RUN]` (threads, tokens, subagents, peak context, cost, handoff, a link to open each thread) |
 | "give it 5 more", "cap it at 4" | `set [RUN] --max-threads N` (the new total) |
 | "stop" | `stop [RUN]`: the thread captures at its next step, then the run ends |
 | "stop right now" | `stop [RUN] --now`: ends the thread without a capture |
@@ -78,6 +79,9 @@ reached, take reversible decisions and record them, report blocked instead of gu
 owner's behalf, capture, then `auto_thread.py report` as the last step. A thread that tries to finish
 without a report is sent back up to three times.
 
+The hook speaks twice: 40K before the limit it says to open nothing that needs much new reading, and at the limit it
+says to capture. Finishing the step and capturing then take about 25K more, so a 160K thread ends near 185K.
+
 **You are in such a thread** when `AUTO_THREAD_DIR` is set. Follow the run's prompt. Never start
 another run from inside one.
 
@@ -87,7 +91,7 @@ another run from inside one.
   restart ends the runner, and `resume` picks it up.
 - **Nobody answers permission prompts.** The default mode is `auto`: allowed by the setup's own rules,
   or denied. A run that needs something denied ends `blocked`. Bypass modes are refused.
-- **Cost adds up unseen.** Each thread pays for its own context. Offer `--budget-usd` for a long goal.
+- **Cost adds up unseen.** Each thread pays for its own context, and its subagents can cost as much again. Offer `--budget-usd` for a long goal.
 - **It saves tokens when the other choice is one thread that keeps growing.** Every request there re-reads the whole chat.
   Auto-compaction limits that too, but it can be off, it fires late, and its summary of the whole chat can drop a detail the next step needs and keep what no longer matters. A handoff holds exactly what the next step needs, and can be checked. Against
   a thread that auto-compacts, expect far fewer cached reads and about the same cost. Work that fits in one thread is cheaper in one.

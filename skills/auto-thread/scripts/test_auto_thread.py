@@ -179,15 +179,22 @@ def hook_checks(b):
                            env=dict(b.env, AUTO_THREAD_DIR=d, AUTO_THREAD_N="1"))
         return p.stdout
 
-    context(60, 149)
+    context(60, 109)
     check("quiet under the limit", fire() == "")
+    context(60, 112)
+    early = fire()
+    check("a heads-up before the limit, without a capture", "112K of 150K" in early and "limit reached:" not in early, early)
+    context(60, 149)
+    check("one heads-up only", fire() == "")
     context(60, 151)
     check("quiet for subagents", fire(agent_id="a") == "")
     check("tells the thread at the limit", "Context limit reached" in fire())
     check("tells it once", fire() == "")
     context(60, 175)
     check("tells it again 20K later", "Context limit reached" in fire())
-    context(140, 170)
+    at.save(os.path.join(d, "hook-1.json"), {})
+    check("a jump past the limit gets no late heads-up", "limit reached:" in fire() and fire() == "")
+    context(140, 175)
     at.save(os.path.join(d, "hook-1.json"), {})
     check("leaves room over a heavy start", fire() == "")
     at.save(os.path.join(d, "control.json"), {"stop": "capture"})
@@ -206,7 +213,9 @@ def replay_checks(b):
     for t in range(12):
         with open(os.path.join(folder, f"{t}.jsonl"), "w", encoding="utf-8") as f:
             for i in range(51):
-                edit = [{"type": "tool_use", "name": "Edit"}] if i == 10 else []
+                edit = [{"type": "tool_use", "name": "Bash", "input": {"command": "sed -i s/a/b/ x"}} if t % 2 else
+                        {"type": "tool_use", "name": "Edit"}] if i == 10 else [
+                            {"type": "tool_use", "name": "Bash", "input": {"command": "cat x 2> /dev/null"}}]
                 f.write(json.dumps({"type": "assistant", "message": {"id": f"m{t}-{i}", "model": "m", "content": edit, "usage": {
                     "cache_read_input_tokens": 20000 + 2000 * i, "output_tokens": 100}}}) + "\n")
 
@@ -247,6 +256,15 @@ def log_checks(b):
                                                     "input_tokens": 1, "output_tokens": 5}})["tokens"]
     check("tokens are counted once, subagents left out of the peak",
           got == {"requests": 2, "peak": 90, "read": 140, "written": 8, "out": 5}, got)
+    use = {"cacheReadInputTokens": 140, "cacheCreationInputTokens": 7, "inputTokens": 1, "outputTokens": 5, "costUSD": 2}
+    row = {"type": "result", "result": "ok", "total_cost_usd": 3, "modelUsage": {"big": use}, "usage": {
+        "cache_read_input_tokens": 140, "cache_creation_input_tokens": 7, "input_tokens": 1, "output_tokens": 5}}
+    alone = facts(turn(1, 50), row)
+    row["modelUsage"]["small"] = dict(use, outputTokens=9, costUSD=1)
+    more = facts(turn(1, 50), row)
+    check("subagent tokens and cost by model are told apart", alone["subagents"] is None and more["models"] == {"big": 2, "small": 1}
+          and more["subagents"] == {"read": 140, "written": 8, "out": 9}, (alone, more))
+    check("model costs add up over a limit wait", at.add_tokens(more["models"], {"big": 1, "new": 4}) == {"big": 3, "small": 1, "new": 4})
     both = at.add_tokens(got, dict(got, peak=60))
     check("tokens add up over a limit wait", both["requests"] == 4 and both["peak"] == 90 and at.add_tokens(None, got) == got, both)
     env = at.child_env("d", 1)
