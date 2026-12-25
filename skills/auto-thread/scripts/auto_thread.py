@@ -22,8 +22,8 @@ Start options:
   --check CMD           command that proves it (exit 0); run when a thread reports done. Not a shell line.
   --handoff PATH        doc the first thread reads first; its iter number sets the thread names
   --name TEXT           thread name base ("My App" -> "My App iter 12"); default from the handoff or goal
-  --max-threads N       new threads at most (10; hard limit 50)
-  --ctx-k K             live context, in K tokens, at which a thread captures (200)
+  --max-threads N       new threads at most (3; hard limit 50)
+  --ctx-k K             live context, in K tokens, at which a thread captures (160)
   --budget-usd USD      no new thread once the run's estimated cost reaches this (off)
   --thread-hours H      end a thread that runs longer than this (6)
   --permission-mode M   auto | acceptEdits | dontAsk (auto). Nobody answers prompts, so anything that
@@ -58,7 +58,8 @@ import uuid
 
 SCRIPT = os.path.abspath(__file__)
 HARD_CAP = 50
-CTX_K = 200            # the cost curve is flat from 200 to 300; below it, warm-ups eat the saving
+MAX_THREADS = 3
+CTX_K = 160            # fewest tokens sit at 130 to 170; below 140 a heavy warm-up eats the saving
 ROOM_K = 80            # least growth a thread gets, whatever it loads at the start
 ACTIVE = ("starting", "running", "waiting")
 STATUSES = ("continue", "done", "blocked")
@@ -598,6 +599,27 @@ def cap_value(n):
     return int(n)
 
 
+def settings(run):
+    """What a run will use, one setting a line, with the way to change it."""
+    rows = [("goal", run["goal"], ""),
+            ("done when", run["done_when"] or "the thread judges the goal is met", ""),
+            ("check", run["check"] or "none", "" if run["check"] else "--check CMD proves it"),
+            ("threads", f"up to {run['max_threads']}", "set --max-threads N, also while it runs"),
+            ("handoff at", "after one step of work" if run["agent_cmd"] else f"{run['ctx_k']:g}K context",
+             "" if run["agent_cmd"] else "set --ctx-k K, also while it runs"),
+            ("budget", f"${run['budget_usd']:g}" if run["budget_usd"] else "no limit", "set --budget-usd N, also while it runs"),
+            ("time per thread", f"up to {run['thread_hours']:g} hours", "--thread-hours H"),
+            ("permissions", run["permission_mode"], "anything that would ask is denied"),
+            ("model", run["model"] or "your default", "--model NAME"),
+            ("folder", run["cwd"], "--cwd DIR"),
+            ("handoff in", run["handoff"] or "none, starts from the goal", "")]
+    if run["effort"]:
+        rows.insert(9, ("effort", run["effort"], "--effort LEVEL"))
+    if run["agent_cmd"]:
+        rows = [r for r in rows if r[0] not in ("permissions", "model")] + [("agent", run["agent_cmd"], "")]
+    return "\n".join(f"  {k + ':':17}{v}" + (f"   ({how})" if how else "") for k, v, how in rows)
+
+
 def cmd_start(args):
     refuse_nested()
     cwd = os.path.abspath(os.path.expanduser(args.cwd))
@@ -623,6 +645,7 @@ def cmd_start(args):
            "effort": args.effort, "agent_cmd": args.agent_cmd, "keep_awake": args.keep_awake,
            "status": "starting", "created": now, "heartbeat": now, "threads": []}
     if args.dry_run:
+        print(settings(run) + "\n")
         print(build_prompt(run, 1, run["max_threads"], hooks=not args.agent_cmd))
         return 0
     clash = [r["id"] for r in runs() if r["name"] == name and effective(r) in ACTIVE]
@@ -633,7 +656,7 @@ def cmd_start(args):
     save(os.path.join(d, "run.json"), run)
     launch(d, args.keep_awake)
     print(json.dumps(run, indent=1) if args.json else
-          f"started {run['id']}: up to {run['max_threads']} threads, capture at {run['ctx_k']:g}K context\nstate: {d}")
+          f"started {run['id']}\n{settings(run)}\nstate: {d}")
     return 0
 
 
@@ -905,7 +928,7 @@ def main():
     for flag in ("--done-when", "--check", "--handoff", "--name", "--model", "--effort"):
         s.add_argument(flag)
     s.add_argument("--cwd", default=os.getcwd())
-    s.add_argument("--max-threads", type=int, default=int(cfg_num("auto_thread_max_threads", 10)))
+    s.add_argument("--max-threads", type=int, default=int(cfg_num("auto_thread_max_threads", MAX_THREADS)))
     s.add_argument("--ctx-k", type=float, default=cfg_num("auto_thread_ctx_k", CTX_K))
     s.add_argument("--budget-usd", type=float, default=cfg_num("auto_thread_budget_usd", None))
     s.add_argument("--thread-hours", type=float, default=cfg_num("auto_thread_thread_hours", 6))

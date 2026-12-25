@@ -153,6 +153,8 @@ def guard_checks(b):
     for args in bad:
         p = b.cli(*args)
         check("refused: " + " ".join(args), p.returncode == 2, p.stdout + p.stderr)
+    p = b.cli("start", "--goal", "x", "--agent-cmd", "x", "--dry-run")
+    check("settings are shown, 3 threads by default", "threads:         up to 3 " in p.stdout and "budget:" in p.stdout, p.stdout)
     p = b.cli("start", "--goal", "x", AUTO_THREAD_DIR=b.root)
     check("a thread cannot start a run", p.returncode == 2, p.stderr)
     p = b.cli("report", "--status", "done", AUTO_THREAD_DIR=b.root, AUTO_THREAD_N="1")
@@ -217,6 +219,8 @@ def replay_checks(b):
           and got["goal_growth_k"] == 400 and got["compacts_per_goal"] == 1, p.stdout + p.stderr)
     check("replay prices only limits with room to work", [bool(r["cost"]) for r in got["limits"]] == [False, True, True], got)
     lean = json.loads(run("--goal-k", "400", "--limits", "200", "--warmup-k", "2", "--json").stdout)
+    check("a split reads less than one growing thread", got["limits"][1]["tokens"] < 1
+          and got["limits"][1]["cost"] < got["limits"][1]["cost_vs_compacting"], got)
     check("a smaller warm-up is cheaper", lean["limits"][0]["cost"] < got["limits"][1]["cost"], (lean, got))
     check("replay says when there is too little to go on", run("--goal-k", "9000").returncode == 1)
 

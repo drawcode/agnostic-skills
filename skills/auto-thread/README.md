@@ -36,23 +36,26 @@ python3 <skill>/scripts/auto_thread.py start --goal "The test suite passes" --ch
 3. The runner starts the next thread from that handoff.
 4. A thread says it is done, and your `--check` command confirms it.
 
-## What it costs
+## What it saves
 
-About the same as one long thread, if handoffs are lean. You get work that carries on without you, not a smaller bill.
+Every request in a chat sends the whole conversation again. A new thread starts small, so a long goal re-reads far less.
 
-The same 80-step job, run once each way (Sonnet 5.6, list prices, all 80 answers right every time):
+The same 80-step job, run live (Sonnet 5.6, list prices, all 80 answers right every time):
 
-| | Threads | Cache read | New tokens | Cost | Time |
-|---|---|---|---|---|---|
-| One thread, auto-compacted once | 1 | 14.4M | 589K | $4.13 | 5.8 min |
-| 200K limit (default) | 4 | 11.3M | 618K | $3.90 | 6.6 min |
-| 100K limit | 7 | 9.0M | 663K | $3.89 | 8.2 min |
+| | Threads | Largest context | Total tokens | Cost |
+|---|---|---|---|---|
+| One thread, keeps growing | 1 | 587K | 26.5M | $5.13 |
+| One thread, auto-compacts | 1 | 372K | 15.0M | $4.13 |
+| **New thread at 160K (default)** | 4 | 176K | **10.7M** | **$3.80** |
+
+That is 59% fewer tokens and 26% less cost than one growing thread.
 
 <details>
-<summary><b>When it costs more</b></summary>
+<summary><b>When it saves less</b></summary>
 
 - That job needed almost no re-reading. In real work a new thread reads files before its first edit: a median of 57K tokens in our own threads.
-- Replaying those threads as goals of about 800K tokens, a 200K limit came to 117% of one auto-compacting thread. With a 20K warm-up it came to 98%.
+- Replaying those threads as goals of about 800K tokens, a 160K limit cost 79% of one growing thread, and 60% with a 20K warm-up.
+- Against a thread that auto-compacts at 370K it came to 132%, and 101% with a 20K warm-up. Auto-compaction can be off, and its summary is not a file you can check.
 - So keep handoffs exact: the few files and lines the next step needs, and what not to read again. The runner asks each thread for that.
 - Try it on your own threads:
 

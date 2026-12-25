@@ -77,7 +77,7 @@ A rule in `guard/rules.json`:
 }
 ```
 
-- `kind`: `prompt` (matches `when.prompt`), `tool`, `standing` (a pre-approval with `grants` and `expires`), or `pin` (text only).
+- `kind`: `prompt` (matches `when.prompt`: what the user typed or pasted, without the blocks a harness attaches), `tool`, `standing` (a pre-approval with `grants` and `expires`), or `pin` (text only).
 - `tool` is a regex on the whole tool name: `bash`, `write`, `edit`, `task`, or an MCP name such as `github_create_issue`.
 - `when`: every field must match (`command`, `path`, `text`, `prompt`, `cwd`, `branch`, `body`). `unless`: any match silences it.
 - `once`: one time per session, and again after a compact. `effect`: `inject`, `ask` or `block`; the last two are only
@@ -87,7 +87,8 @@ A rule in `guard/rules.json`:
   shows at the start (it cannot show advice on an allowed tool call).
 
 After every edit: `memory_guard.py lint && memory_guard.py test`, then `memory_guard_replay.py --rule ID`. A rule that
-fires many times per session is too wide. One that never fires may be too narrow.
+fires many times per session is too wide. One that never fires may be too narrow. `lint` also fails on a regex that is slow on long text:
+start a pattern that opens with `.*` or `(?=.*)` with `^`, or it can outlast the hook's timeout and no rule arrives.
 
 **Move a rule safely:** write it with examples; replay it; open a new session, do the thing that should trigger it, and
 ask the agent to quote the rule. Only then remove it from the always-loaded file. Keep there only what no matcher can catch.

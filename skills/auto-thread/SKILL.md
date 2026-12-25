@@ -1,6 +1,6 @@
 ---
 name: auto-thread
-description: Use when the owner wants work to carry on across several agent threads without them -- "auto thread", "auto thread iterate until <goal>", "keep going across threads", "continue on this for up to 5 threads". Starts a runner that opens one headless thread at a time; each works until its context limit, captures a handoff, and the next thread starts from it, until the goal is done, the thread cap (default 10, adjustable while it runs) is reached, or something needs the owner. Also covers status, stop, changing the cap, resuming a run, and answering a blocked one.
+description: Use when the owner wants work to carry on across several agent threads without them -- "auto thread", "auto thread iterate until <goal>", "keep going across threads", "continue on this for up to 5 threads". Starts a runner that opens one headless thread at a time; each works until its context limit, captures a handoff, and the next thread starts from it, until the goal is done, the thread cap (default 3, adjustable while it runs) is reached, or something needs the owner. Also covers status, stop, changing the cap, resuming a run, and answering a blocked one.
 ---
 
 # Auto-thread: one goal, as many threads as it needs
@@ -33,13 +33,15 @@ small runner outside the chat does it: start a thread, wait for its handoff, sta
      --handoff <absolute path> --max-threads 5
    ```
 
-   The cap: "up to 5 threads" is 5, "3-5 threads" is 5, no number is the default of 10. This chat is
+   The cap: "up to 5 threads" is 5, "3-5 threads" is 5, no number is the default of 3. This chat is
    not counted.
 5. **Watch it for free.** Run `auto_thread.py wait <run>` as a background command: it costs no
    tokens and returns when the run ends. Then tell the owner how it ended.
 6. **Leave the work to the run.** Do not edit the same files from this chat while it is active.
 
-Tell the owner the run id, the cap, and how to stop it.
+**Show the settings, every time a run starts.** `start` prints them (goal, check, thread cap, handoff limit, budget, time per
+thread, permissions, model, folder), each with how to change it. Give the owner that list as printed, plus the run id and
+"say stop to end it". Do not wait for an answer: the defaults are fine, and the cap, limit and budget can change mid-run.
 
 ## While it runs
 
@@ -86,12 +88,12 @@ another run from inside one.
 - **Nobody answers permission prompts.** The default mode is `auto`: allowed by the setup's own rules,
   or denied. A run that needs something denied ends `blocked`. Bypass modes are refused.
 - **Cost adds up unseen.** Each thread pays for its own context. Offer `--budget-usd` for a long goal.
-- **It is for unattended work, not for saving tokens.** Against one thread that auto-compacts it costs about the same
-  when each thread re-reads little (20K or less), and roughly 15% more when each re-reads 57K. Work that fits in one
-  thread is cheaper in one thread.
+- **It saves tokens when the other choice is one thread that keeps growing.** Every request there re-reads the whole chat.
+  Auto-compaction limits that too, but it can be off, it fires late, and its summary is not a file anyone can check. Against
+  a thread that auto-compacts, expect far fewer cached reads and about the same cost. Work that fits in one thread is cheaper in one.
 - **The handoff sets the cost.** Name the few files and line ranges the next step needs, and what not to read again.
-- **Context limit:** `--ctx-k`, 200 by default. Lower is not cheaper: each thread then spends more of its room warming
-  up. `scripts/ctx_replay.py` prices limits on your own past threads.
+- **Context limit:** `--ctx-k`, 160 by default, well before auto-compaction. Much lower is not cheaper: under about 140K a
+  thread that reads a lot first spends its room warming up. `scripts/ctx_replay.py` prices limits on your own past threads.
 - **Threads are not in the VS Code session list**, which hides headless sessions. `status` prints a link for each one.
 
 ## Harnesses

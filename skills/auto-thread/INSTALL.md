@@ -39,8 +39,8 @@ An environment variable with the same name in capitals wins, and a flag wins ove
 
 | Key | Default | Meaning |
 |---|---|---|
-| `auto_thread_max_threads` | 10 | new threads per run (1 to 50) |
-| `auto_thread_ctx_k` | 200 | context, in thousands of tokens, at which a thread captures |
+| `auto_thread_max_threads` | 3 | new threads per run (1 to 50) |
+| `auto_thread_ctx_k` | 160 | context, in thousands of tokens, at which a thread captures |
 | `auto_thread_budget_usd` | off | no new thread past this estimated cost |
 | `auto_thread_thread_hours` | 6 | longest one thread may run |
 | `auto_thread_permission_mode` | auto | `auto`, `acceptEdits` or `dontAsk` |
