@@ -89,7 +89,7 @@ another run from inside one.
   or denied. A run that needs something denied ends `blocked`. Bypass modes are refused.
 - **Cost adds up unseen.** Each thread pays for its own context. Offer `--budget-usd` for a long goal.
 - **It saves tokens when the other choice is one thread that keeps growing.** Every request there re-reads the whole chat.
-  Auto-compaction limits that too, but it can be off, it fires late, and its summary is not a file anyone can check. Against
+  Auto-compaction limits that too, but it can be off, it fires late, and its summary of the whole chat can drop a detail the next step needs and keep what no longer matters. A handoff holds exactly what the next step needs, and can be checked. Against
   a thread that auto-compacts, expect far fewer cached reads and about the same cost. Work that fits in one thread is cheaper in one.
 - **The handoff sets the cost.** Name the few files and line ranges the next step needs, and what not to read again.
 - **Context limit:** `--ctx-k`, 160 by default, well before auto-compaction. Much lower is not cheaper: under about 140K a

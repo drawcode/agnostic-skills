@@ -50,12 +50,15 @@ The same 80-step job, run live (Sonnet 5.6, list prices, all 80 answers right ev
 
 That is 59% fewer tokens and 26% less cost than one growing thread.
 
+It also helps the work stay on target. Auto-compaction summarizes the whole chat, so it can drop a detail the next step needs and keep others that no longer matter.
+A handoff holds exactly what the next step needs, and you can read and correct it.
+
 <details>
 <summary><b>When it saves less</b></summary>
 
 - That job needed almost no re-reading. In real work a new thread reads files before its first edit: a median of 57K tokens in our own threads.
 - Replaying those threads as goals of about 800K tokens, a 160K limit cost 79% of one growing thread, and 60% with a 20K warm-up.
-- Against a thread that auto-compacts at 370K it came to 132%, and 101% with a 20K warm-up. Auto-compaction can be off, and its summary is not a file you can check.
+- Against a thread that auto-compacts at 370K it came to 132%, and 101% with a 20K warm-up.
 - So keep handoffs exact: the few files and lines the next step needs, and what not to read again. The runner asks each thread for that.
 - Try it on your own threads:
 
