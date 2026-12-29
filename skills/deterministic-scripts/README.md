@@ -67,6 +67,7 @@ Before each task the agent spots steps with a fixed answer and runs or writes a 
 <details>
 <summary><b>The commit guard</b></summary>
 
+- With the `index-tighten` skill installed beside this one and an `index-tighten.json` in the repo, the hook also warns when a commit touches an index over its size budget. It never blocks for that.
 - `hooks/pre-commit` scans every line a commit adds: home paths, emails, private keys, tokens, `password=`/`secret=` assignments, and every value in your config.
 - A hit stops the commit. Fix it with `scrub_sensitive.py <dir> --write` or move the value to the config.
 - Install per clone with `install_hooks.py <repo> --write`. It reports first and changes nothing without `--write`.

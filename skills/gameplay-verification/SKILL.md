@@ -45,6 +45,9 @@ specifics (how to start a round, where the save lives) come from add-ons; see
   anything a parallel session is repairing). A byte-exact restore reverts whatever anyone changed
   since you took it. Exclude live settings from every restore; to probe another value of one,
   set it through the game's API and set it back.
+- **On a Mac, setting HOME does not move a Unity player's PlayerPrefs**: a driven run or bench then
+  writes the owner's real settings. Start test runs with the game's own save namespace flag, and
+  compare `defaults export <bundle id>` from before and after the first run.
 - **Diff before restoring and copy back only what this session changed.** A difference your
   probe cannot explain is probably someone else's: leave it and say so.
 - To tell whether your restore changed a live setting, compare three things: the value in your

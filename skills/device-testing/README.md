@@ -79,6 +79,17 @@ More keys (log buffer, symbol files, prefs files, input server, WDA) are in `con
 </details>
 
 <details>
+<summary><b>Replaying a GPS route</b></summary>
+
+- `device location route ride.gpx` walks a GPX, CSV or tracks JSON file at a steady speed. Add `--recorded` to follow the file's own times.
+- `--from` and `--to` pick a part of the ride, `--rate` plays it faster, `--max-stop` shortens the halts. `--dry-run` prints the length and speeds and needs no device.
+- `ios-sim-harness.py route` takes the same options on a simulator, where the app also gets speed and course.
+- On Android an app that reads speed from the GPS fix sees none. On an iPhone this is not measured yet.
+- The simulated position stays on a phone until `device location clear`. The simulator clears it when the replay ends.
+
+</details>
+
+<details>
 <summary><b>iOS input</b></summary>
 
 - iOS 27+: taps go through the host (`hid`).

@@ -85,7 +85,7 @@ Details and skill locations: [`INSTALL.md`](INSTALL.md).
 <summary><b>Limits</b></summary>
 
 - Driver session only. A spawned subagent never uses it and never spawns another.
-- Terse briefs on trivial work can get refused as suspected prompt injection.
+- Terse briefs on trivial work can get refused as suspected prompt injection. So can work added to an agent that is already running: start a fresh one with the full request.
 - On non-Claude models, map tiers by role and A/B the small tier before trusting it past pure extraction.
 
 </details>

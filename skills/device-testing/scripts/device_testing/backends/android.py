@@ -325,9 +325,12 @@ class AndroidBackend(Backend):
 
     def location_route(self, points):
         start = time.time()
-        for lat, lng, at in points:
+        for i, (lat, lng, at) in enumerate(points):
             time.sleep(max(0, start + at - time.time()))
-            self.location_set(lat, lng)
+            if i:  # the provider is up: one adb call a point keeps the file's pace
+                self._provider("set-test-provider-location", "gps", "--location", f"{lat},{lng}", "--accuracy", "5")
+            else:
+                self.location_set(lat, lng)
 
     def location_clear(self):
         self.ok(self.adb("shell", "cmd", "location", "providers", "remove-test-provider", "gps"))

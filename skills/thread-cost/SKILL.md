@@ -47,7 +47,7 @@ with `thread_capture_step` or `thread_capture_step_file` (see Config).
 | Live context 200K | `thread_cost_alert.py` | One on-screen note at Stop. |
 | $15 (then every $15), or live context 300K (then every 100K) | `thread_cost_alert.py` | Blocks the stop once with the capture instruction. Context levels re-arm after a compact. |
 | Live context 40K past the session's own start (then every 40K) | `thread_cost_alert.py` | Same capture block, keeping threads small. The baseline is the first main-thread request since the last compact. Also tells the model to record the handoff with `thread_handoff.py set`. Skipped for subagents. Needs a readable transcript (Claude Code). |
-| SessionStart after `clear` or `compact` | `thread_handoff.py` | If a handoff was recorded for this cwd in the last 6h and not yet used, tells the new session to read it first. One-shot. |
+| SessionStart after `clear` or `compact` | `thread_handoff.py` | If this session recorded a handoff for this cwd in the last 6h and it is not yet used, tells the new session to read it first. One-shot. With none of its own, it takes the newest from an ended session and names it; one from a session that is still open is only mentioned. |
 | Resume past the model's cache lifetime (60 min Claude, 10 min Gemini) on a context over 100K | `thread_cost_alert.py` | The prompt cache has lapsed; the model says so in one line and suggests the handoff and a clear at a boundary. |
 | 50 min with no user input (cost >= $1, context >= 60K) | `thread_idle_capture.py` | Wakes the thread once (Claude Code `asyncRewake`) to run the same capture, inside the 1h cache window so the capture reads warm. |
 

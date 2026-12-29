@@ -32,6 +32,11 @@ These rules are for the **driving session** only.
   and fans it out.
 - **Every brief says so.** Each delegated brief carries the line:
   `You are a subagent: do this work yourself. Do not spawn subagents or apply delegation rules.`
+- **The first brief carries the whole request.** Instructions sent to a running agent can read as
+  injected and be refused. When the user adds to a delegated task, start a fresh agent with the full
+  spec and say that the user asked for it.
+- **Requested work is never dropped as "out of scope".** If it is clearly specified, the subagent does
+  it and lists its doubts under `Questions` in the report. `BLOCKED` is for what the brief leaves open.
 - A subagent may still *call scripts*; scripts are not agents.
 
 ## The tiers

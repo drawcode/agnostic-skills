@@ -49,7 +49,7 @@
 </details>
 <details>
 <summary><b>The commit guard</b></summary>
-<ul><li><p><code>hooks/pre-commit</code> scans every line a commit adds: home paths, emails, private keys, tokens, <code>password=</code>/<code>secret=</code> assignments, and every value in your config.</p></li><li><p>A hit stops the commit. Fix it with <code>scrub_sensitive.py &lt;dir&gt; --write</code> or move the value to the config.</p></li><li><p>Install per clone with <code>install_hooks.py &lt;repo&gt; --write</code>. It reports first and changes nothing without <code>--write</code>.</p></li><li><p>It refuses (exit 2) if the repo already has other hooks.</p></li><li><p><code>.sensitive-allow</code> takes public or fake values only.</p></li></ul>
+<ul><li><p>With the <code>index-tighten</code> skill installed beside this one and an <code>index-tighten.json</code> in the repo, the hook also warns when a commit touches an index over its size budget. It never blocks for that.</p></li><li><p><code>hooks/pre-commit</code> scans every line a commit adds: home paths, emails, private keys, tokens, <code>password=</code>/<code>secret=</code> assignments, and every value in your config.</p></li><li><p>A hit stops the commit. Fix it with <code>scrub_sensitive.py &lt;dir&gt; --write</code> or move the value to the config.</p></li><li><p>Install per clone with <code>install_hooks.py &lt;repo&gt; --write</code>. It reports first and changes nothing without <code>--write</code>.</p></li><li><p>It refuses (exit 2) if the repo already has other hooks.</p></li><li><p><code>.sensitive-allow</code> takes public or fake values only.</p></li></ul>
 </details>
 <details>
 <summary><b>Safety and uninstall</b></summary>

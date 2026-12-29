@@ -27,14 +27,31 @@ Global options before the command: `--name N` (scratch dir, default `harness`), 
 | `record start [name]` / `record stop` | `<label>/video/<name>.mov` |
 | `idb tap X Y [--duration S]`, `swipe`, `rotate`, `describe`, `text`, `key`, `button`, `raw ...` | starts `idb_companion` and connects as needed |
 | `run <app> --bundle-id ID [--env K=V]... [--secs N]` | boot, light shot, install, record, launch, dark and light shots, stop |
+| `route <gpx\|csv\|json> [options]` | replays a ride as simulated GPS with speed and course, then clears it. Options as `device location route`: `--speed M/S` or `--recorded`, `--track ID`, `--from T`, `--to T`, `--rate X`, `--max-stop T`, `--dry-run`; `--park` only stands at the first point, `--leg T` caps a stretch at one speed |
+| `location clear` | stops simulating (after a `route` that was killed hard) |
 | `shutdown` | shuts the simulator and companion down |
 
 Arm-specific steps (gate arms, which buttons to tap) belong in the caller: pass the arm as
 `--env`, then script `idb tap` and `shot` calls around `launch`.
 
+## Replaying a ride
+
+`--udid U route ride.gpx --recorded --from 6m --to 7m15s` works with any app on a booted simulator;
+grant it first (`xcrun simctl privacy U grant location-always <bundle>`). Run the same command with
+`--park` added, start the app's recording, then run the replay: parking first means the map is already
+there and the path has no jump at its start. The location is cleared when the replay ends.
+
+How `simctl location` behaves (seen on iOS 26.2): `set` reports speed -1 and no course; `start`
+reports its one `--speed` and keeps reporting it at the last waypoint until `clear`; every new `start`
+also raises one `kCLErrorLocationUnknown`, which turns MapKit's user dot grey for a moment. So the
+replay sends one `start` per stretch of steady speed (within 1 m/s, at most `--leg` seconds, default
+10): the live speed is that stretch's average, and `--leg 1s` follows the file closest at the price of
+a blink every second.
+
 ## Traps the script already handles
 
 - Links with `clang++`, and always passes `-DDEBUG=1`.
+- Builds for the host's architecture (x86_64 on an Intel Mac, arm64 otherwise).
 - Turns the hardware keyboard off, or the software keyboard never shows.
 - `simctl io` cannot write to a removable volume (TCC 513): captures are staged under `$TMPDIR` and
   copied across, then the staged copy is deleted.

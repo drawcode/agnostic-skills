@@ -850,8 +850,14 @@ class IosBackend(Backend):
                 stamp = (base + datetime.timedelta(seconds=at)).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
                 f.write(f'<trkpt lat="{lat:.7f}" lon="{lng:.7f}"><time>{stamp}</time></trkpt>\n')
             f.write("</trkseg></trk></gpx>\n")
-        self._hold("locpid", ["developer", "dvt", "simulate-location", "play", path], "Press Ctrl+C",
-                   timeout=points[-1][2] + 60)
+        try:
+            self._hold("locpid", ["developer", "dvt", "simulate-location", "play", path], "Press Ctrl+C",
+                       timeout=points[-1][2] * 1.2 + 60)  # each point adds its own send time
+        finally:
+            # Both hold every position of the ride: the file, and the player's log of each send.
+            for used in (path, config.scratch(f"locpid-{self.serial}.log")):
+                if os.path.exists(used):
+                    os.remove(used)
 
     def location_clear(self):
         self._release("locpid")

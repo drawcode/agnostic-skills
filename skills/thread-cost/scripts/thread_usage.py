@@ -744,6 +744,10 @@ AG_WRITE_TOOLS = ("write_to_file", "replace_file_content", "multi_replace_file_c
 
 def pid_alive(pid):
     try:
+        if os.name == "nt":  # signal 0 is Ctrl+C there, not a check
+            out = subprocess.run(["tasklist", "/FI", f"PID eq {int(pid)}", "/FO", "CSV", "/NH"],
+                                 capture_output=True, text=True, timeout=10).stdout
+            return f'"{int(pid)}"' in out
         os.kill(int(pid), 0)
     except (OSError, ValueError, TypeError):
         return False

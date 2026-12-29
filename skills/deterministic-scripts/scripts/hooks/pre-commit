@@ -6,6 +6,9 @@
 #      password/secret assignments, every value in the home config, and your extra patterns).
 #   2. check_scripts.py on staged scripts: the script contract (doc, --help, --json, exit
 #      codes, indexed) plus the same sensitive scan over the whole script.
+#   3. index size, a warning that never blocks: when the repo root has an index-tighten.json and
+#      the index-tighten skill sits beside this kit, name each index in this commit that is over
+#      its budget.
 #
 # Fix a hit by moving the value to the home config (homecfg.py) and writing <config:key> or ~/…;
 # scrub_sensitive.py does that mechanically. A PUBLIC or FAKE value goes in .sensitive-allow.
@@ -32,6 +35,22 @@ if [ ${#scripts[@]} -gt 0 ]; then
         echo "pre-commit: blocked: staged script(s) break the script contract (above)." >&2
         fail=1
     fi
+fi
+
+root="$(git rev-parse --show-toplevel)"
+if [ -f "$root/index-tighten.json" ]; then
+    for tool in "$kit/../../skills/index-tighten/scripts/index_tighten.py" \
+                "$kit/../../index-tighten/scripts/index_tighten.py"; do
+        [ -f "$tool" ] || continue
+        over="$(python3 "$tool" --config "$root/index-tighten.json" check 2>/dev/null | grep '^over')"
+        [ -n "$over" ] || break
+        while IFS= read -r -d '' f; do
+            if printf '%s\n' "$over" | awk -F '\t' -v f="$f" '{ for (i = 2; i <= NF; i++) if ($i == f) hit = 1 } END { exit !hit }'; then
+                echo "pre-commit: warning (not blocked): $f is over its index size budget; see index_tighten.py plan." >&2
+            fi
+        done < <(git diff --cached --name-only --diff-filter=ACMR -z -- '*.md')
+        break
+    done
 fi
 
 exit $fail

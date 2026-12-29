@@ -97,6 +97,8 @@ def main(argv=None):
     if name == "devices":
         return devices()
     try:
+        if name == "location" and rest[:1] == ["route"] and "--dry-run" in rest:
+            return commands.dry_route(rest[1:])
         device = resolve(requested)
         print(f"device: {device.name} {device.serial}", file=sys.stderr)
         return commands.dispatch(commands.Context(device), name, rest)

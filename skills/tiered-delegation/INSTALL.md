@@ -94,6 +94,7 @@ Map by role, not by name: architect = the strongest reasoning model, workhorse =
 <details>
 <summary><b>Rule history</b></summary>
 
+- **2026-12-28** -- the first brief carries the whole request, and requested work is never dropped as out of scope. A subagent had refused an addition sent mid-task, taking it for scope creep or an injected instruction.
 - **2026-10-31** -- harness default and model routing. A machine had the profiles on disk but linked nowhere, so every spawn was a ~37.5k-token generic agent on the driver's Opus. Now `CLAUDE_CODE_SUBAGENT_MODEL=sonnet` is the floor for any un-modelled spawn, and `model-routing` / `pick_model.py` picks sprinter for pure-mechanics briefs.
 - **2026-09-30** -- lean subagent profiles. A generic subagent loaded ~37.5k tokens before its brief (every tool, MCP server, skill list and CLAUDE.md); the profiles load 4.8k-8.2k (16.8k for the architect, which keeps CLAUDE.md), measured on the same one-line task. Subagents were 47% of delegated spend across 126 spawns, so this is the cheapest lever the kit has.
 - **2026-09-25** -- the per-prompt loop is standing: estimate with the script, delegate what fits, tally when cheap, script every deterministic step. Everything stays harness-agnostic.

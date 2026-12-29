@@ -1,15 +1,21 @@
 #!/usr/bin/env python3
 """Record a next-iter handoff and resume from it after /clear or /compact.
 
-  set <path>   store {path, cwd, time, consumed:false} for this cwd (the capture step runs this; `--cwd` may sit anywhere)
+  set <path>   store {path, cwd, time, session, pid, consumed:false} for this cwd and session (the
+               capture step runs this; `--cwd` may sit anywhere)
   hook         SessionStart hook: stdin JSON has `source` (startup|resume|clear|compact). Only for
-               clear or compact, when a pointer exists for the same cwd, is under --max-age-hours
-               (default 6) old and not consumed, prints additionalContext telling the new session
-               to read the handoff first, and marks it consumed. Otherwise prints nothing.
+               clear or compact, when the same cwd has a pointer under --max-age-hours (default 6)
+               old and not consumed. This session's own pointer comes first, then the newest one
+               whose writer has ended: it prints additionalContext telling the new session to read
+               the handoff first, and marks it consumed. When the only pointer is from a session
+               that is still open, it names that session and leaves the pointer for it.
   show         print the stored pointers
-  clear        delete the pointer for this cwd (--all for every cwd)
+  clear        delete this session's pointer for this cwd (--all for every cwd and session)
   --selftest   run the built-in checks
 
+Several sessions share a cwd, so a pointer belongs to the session that wrote it
+(CLAUDE_CODE_SESSION_ID and CLAUDE_PID; /clear changes the first and keeps the second). A harness
+that sets neither gets one pointer per cwd. Open sessions are read from <claude config>/sessions.
 Pointers live under thread_hooks_common.state_dir("handoff") (THREAD_HOOKS_STATE_DIR overrides
 the state root). Part of the thread-cost skill.
 hook and set swallow every error and exit 0 so a hook can never break a session.
@@ -18,6 +24,7 @@ accepted and is the only format); hook prints a hook JSON object or nothing.
 Exit codes: 0 always (hook and set swallow errors), 1 for a failed --selftest, 2 never.
 """
 import argparse
+import glob
 import hashlib
 import json
 import os
@@ -34,9 +41,35 @@ def state_dir():
 MAX_AGE_HOURS = 6.0
 
 
-def pointer_path(cwd, base=None):
-    key = hashlib.sha1(os.path.realpath(cwd).encode()).hexdigest()[:16]
-    return os.path.join(base or state_dir(), f"{key}.json")
+def cwd_key(cwd):
+    return hashlib.sha1(os.path.realpath(cwd).encode()).hexdigest()[:16]
+
+
+def pointer_path(cwd, base=None, session=None):
+    tail = "-" + hashlib.sha1(session.encode()).hexdigest()[:12] if session else ""
+    return os.path.join(base or state_dir(), f"{cwd_key(cwd)}{tail}.json")
+
+
+def this_session():
+    """(session id, pid of the claude process), None for what the harness does not say."""
+    pid = os.environ.get("CLAUDE_PID") or ""
+    return os.environ.get("CLAUDE_CODE_SESSION_ID") or None, int(pid) if pid.isdigit() else None
+
+
+def open_sessions(home=None):
+    """{session id: pid} of the Claude Code sessions whose process is running."""
+    home = home or os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
+    out = {}
+    if os.name == "nt":
+        return out  # os.kill is no liveness check there; every writer counts as ended
+    for f in glob.glob(os.path.join(home, "sessions", "*.json")):
+        try:
+            entry = read(f) or {}
+            os.kill(int(entry["pid"]), 0)
+            out[entry["sessionId"]] = int(entry["pid"])
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return out
 
 
 def write(path, data):
@@ -55,28 +88,49 @@ def read(path):
         return None
 
 
-def set_pointer(doc, cwd, base=None, now=None):
-    path = pointer_path(cwd, base)
+def set_pointer(doc, cwd, base=None, now=None, session=None, pid=None):
+    path = pointer_path(cwd, base, session)
     write(path, {"path": os.path.abspath(doc), "cwd": os.path.realpath(cwd),
-                 "time": now if now is not None else time.time(), "consumed": False})
+                 "time": now if now is not None else time.time(), "consumed": False,
+                 "session": session, "pid": pid})
     return path
 
 
-def hook_output(payload, cwd, base=None, now=None, max_age_hours=MAX_AGE_HOURS):
+def clear_pointer(cwd, base=None, session=None):
+    path = pointer_path(cwd, base, session)
+    if os.path.exists(path):
+        os.remove(path)
+
+
+def hook_output(payload, cwd, base=None, now=None, max_age_hours=MAX_AGE_HOURS, pid=None, live=None):
     if payload.get("source") not in ("clear", "compact"):
         return None
-    path = pointer_path(payload.get("cwd") or cwd, base)
-    ptr = read(path)
-    if not ptr or ptr.get("consumed"):
+    now = now if now is not None else time.time()
+    live = live or {}
+    ready = []
+    for path in glob.glob(os.path.join(base or state_dir(), cwd_key(payload.get("cwd") or cwd) + "*.json")):
+        ptr = read(path)
+        if ptr and not ptr.get("consumed") and now - float(ptr.get("time", 0)) <= max_age_hours * 3600:
+            writer = ptr.get("session")
+            mine = bool(writer and writer == payload.get("session_id")) or bool(pid and ptr.get("pid") == pid)
+            ready.append((mine, mine or writer not in live, float(ptr["time"]), path, ptr))
+    if not ready:
         return None
-    if (now if now is not None else time.time()) - float(ptr.get("time", 0)) > max_age_hours * 3600:
-        return None
-    ptr["consumed"] = True
-    write(path, ptr)
-    return {"hookSpecificOutput": {
-        "hookEventName": "SessionStart",
-        "additionalContext": f"Continue from the handoff {ptr['path']}: read it first, then resume "
-                             "its Next steps. Do not re-derive what it records."}}
+    mine, free, when, path, ptr = max(ready, key=lambda r: r[:3])
+    age = f"{max(0, round((now - when) / 60))} min ago"
+    if free:
+        ptr["consumed"] = True
+        write(path, ptr)
+        text = (f"Continue from the handoff {ptr['path']}: read it first, then resume its Next steps. "
+                "Do not re-derive what it records.")
+        if not mine:
+            text += (f" It was written {age} by {'session ' + ptr['session'] if ptr.get('session') else 'an unnamed session'}"
+                     ", not known to be this one: if the user asks for other work, leave it.")
+    else:
+        text = (f"The handoff {ptr['path']} was written {age} by session {ptr['session']}, which is still "
+                "open and may have agents running. Do not start its Next steps unless the user asks for "
+                "that work; then check with that session first.")
+    return {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": text}}
 
 
 def selftest():
@@ -95,6 +149,30 @@ def selftest():
         checks.append(("consumed once", hook_output({"source": "compact"}, cwd, d, t0 + 61) is None))
         set_pointer("/x/iter-4.md", cwd, d, t0 + 100)
         checks.append(("compact fires after reset", hook_output({"source": "compact"}, cwd, d, t0 + 101) is not None))
+
+        def said(session, pid, live, when):
+            out = hook_output({"source": "clear", "session_id": session}, cwd, d, when, pid=pid, live=live)
+            return (out or {}).get("hookSpecificOutput", {}).get("additionalContext", "")
+
+        set_pointer("/x/a.md", cwd, d, t0 + 200, "sess-a", 11)
+        set_pointer("/x/b.md", cwd, d, t0 + 210, "sess-b", 22)
+        live = {"sess-b": 22, "sess-a2": 11, "sess-c": 33}
+        text = said("sess-a2", 11, live, t0 + 220)
+        checks.append(("own pointer beats a newer one", "Continue from the handoff /x/a.md" in text and "not known" not in text))
+        text = said("sess-c", 33, live, t0 + 230)
+        checks.append(("open writer is named, not resumed", "/x/b.md" in text and "still open" in text and "sess-b" in text))
+        checks.append(("its pointer is left for it", "Continue from the handoff /x/b.md" in said("sess-b2", 22, {"sess-b2": 22}, t0 + 240)))
+        set_pointer("/x/c.md", cwd, d, t0 + 300, "sess-c", 33)
+        set_pointer("/x/e.md", cwd, d, t0 + 310, "sess-e", 55)
+        clear_pointer(cwd, d, "sess-e")
+        checks.append(("clear keeps other sessions' pointers", os.path.exists(pointer_path(cwd, d, "sess-c"))
+                       and not os.path.exists(pointer_path(cwd, d, "sess-e"))))
+        text = said("sess-f", 66, {"sess-f": 66}, t0 + 320)
+        checks.append(("ended writer resumes, with a note", "Continue from the handoff /x/c.md" in text and "not known" in text))
+        os.makedirs(os.path.join(d, "home", "sessions"))
+        write(os.path.join(d, "home", "sessions", "1.json"), {"pid": os.getpid(), "sessionId": "alive"})
+        write(os.path.join(d, "home", "sessions", "2.json"), {"sessionId": "no-pid"})
+        checks.append(("open sessions read", open_sessions(os.path.join(d, "home")) == ({} if os.name == "nt" else {"alive": os.getpid()})))
     bad = [n for n, ok in checks if not ok]
     for n, ok in checks:
         print(("ok   " if ok else "FAIL ") + n)
@@ -121,7 +199,8 @@ def main():
             if not args.path:
                 print("set needs the handoff path")
                 return 0
-            print(set_pointer(args.path, args.cwd))
+            session, pid = this_session()
+            print(set_pointer(args.path, args.cwd, session=session, pid=pid))
         elif args.mode == "hook":
             try:
                 payload = json.load(sys.stdin)
@@ -129,7 +208,8 @@ def main():
                 return 0
             if os.environ.get("CLAUDE_PROJECT_DIR"):
                 payload["cwd"] = os.environ["CLAUDE_PROJECT_DIR"]
-            out = hook_output(payload, args.cwd, max_age_hours=args.max_age_hours)
+            out = hook_output(payload, args.cwd, max_age_hours=args.max_age_hours,
+                              pid=this_session()[1] or os.getppid(), live=open_sessions())
             if out:
                 print(json.dumps(out))
         elif args.mode == "show":
@@ -138,12 +218,11 @@ def main():
                 if name.endswith(".json"):
                     print(json.dumps(read(os.path.join(base, name))))
         elif args.mode == "clear":
-            base = state_dir()
-            targets = ([os.path.join(base, n) for n in os.listdir(base) if n.endswith(".json")]
-                       if args.all and os.path.isdir(base) else [pointer_path(args.cwd)])
-            for t in targets:
-                if os.path.exists(t):
+            if args.all:
+                for t in glob.glob(os.path.join(state_dir(), "*.json")):
                     os.remove(t)
+            else:
+                clear_pointer(args.cwd, session=this_session()[0])
     except Exception:
         pass
     return 0

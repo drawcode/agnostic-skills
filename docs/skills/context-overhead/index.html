@@ -56,7 +56,7 @@ python3 &lt;skill&gt;/scripts/memory_guard.py test</code></pre></li></ol>
     &quot;clean&quot;: [{&quot;kind&quot;: &quot;tool&quot;, &quot;tool&quot;: &quot;bash&quot;, &quot;args&quot;: {&quot;command&quot;: &quot;npm pack&quot;}}]
   }
 }</code></pre>
-<ul><li><p>The agent sees the text only when it is about to run <code>npm publish</code>.</p></li><li><p>The examples are tests: <code>memory_guard.py test</code> fails if the rule misses one or fires on the other.</p></li><li><p>A rule is advice by default. It can also ask or block: set <code>MEMORY_GUARD_MODE=enforce</code>.</p></li></ul>
+<ul><li><p>The agent sees the text only when it is about to run <code>npm publish</code>.</p></li><li><p>The examples are tests: <code>memory_guard.py test</code> fails if the rule misses one or fires on the other.</p></li><li><p>A rule is advice by default. It can also ask or block: set <code>MEMORY_GUARD_MODE=enforce</code>.</p></li><li><p>For one hard stop while the rest stay advice, give that rule <code>&quot;effect&quot;: &quot;block&quot;</code> and <code>&quot;always&quot;: true</code>.</p></li></ul>
 </details>
 <details>
 <summary><b>What works in which harness</b></summary>
