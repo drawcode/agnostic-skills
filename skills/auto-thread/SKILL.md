@@ -37,7 +37,8 @@ small runner outside the chat does it: start a thread, wait for its handoff, sta
    not counted. A goal with many parts will hit the cap: put the parts in order, and say each one is merged or
    saved before the next begins, so a capped run still leaves finished work.
 5. **Watch it for free.** Run `auto_thread.py wait <run>` as a background command: it costs no
-   tokens and returns when the run ends. Then tell the owner how it ended.
+   tokens and returns when the run ends. Then check that the last thread's capture reached every area the run
+   touched, add what is missing, and tell the owner how it ended.
 6. **Leave the work to the run.** Do not edit the same files from this chat while it is active.
 
 **Show the settings, every time a run starts.** `start` prints them (goal, check, thread cap, handoff limit, budget, time per
@@ -76,7 +77,8 @@ an empty balance does: the run ends `stalled` with that message.
 The runner writes the prompt (`start --dry-run` prints it): the goal, the handoff to read, how the
 last thread ended, and the rules. In short: keep going until the hook says the context limit is
 reached, take reversible decisions and record them, report blocked instead of guessing on the
-owner's behalf, capture, then `auto_thread.py report` as the last step. A thread that tries to finish
+owner's behalf, capture (the notes of every area it touched, then the handoff; the last thread too), then
+`auto_thread.py report` as the last step. A thread that tries to finish
 without a report is sent back up to three times.
 
 The hook speaks twice: 40K before the limit it says to open nothing that needs much new reading, and at the limit it

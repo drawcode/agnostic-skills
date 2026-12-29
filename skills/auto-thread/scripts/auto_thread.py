@@ -147,8 +147,9 @@ def state_root():
 
 
 CAPTURE_DEFAULT = (
-    "write a handoff where the project keeps its notes (what is done, the current state, decisions, open "
-    "questions, next steps), so a fresh thread can continue from it alone, and commit it if it lives in a repo")
+    "update the project's own notes for every area this thread touched (feature list, plan, how-to docs), then "
+    "write a handoff beside them (what is done, the current state, decisions, open questions, next steps), so a "
+    "fresh thread can continue from it alone, and commit them if they live in a repo")
 
 
 def capture_step():
@@ -262,7 +263,7 @@ def build_prompt(run, n, cap, hooks=True):
               "rather than polling for long. Leave no background work running when you finish.",
               "- Do not start another auto-thread run, and do not tell the owner to clear the chat.",
               "", "When the goal is done, you are blocked, or your context limit is reached:",
-              f"1. Capture: {capture_step()}. In the handoff, name the few files (and line ranges) the next step needs, "
+              f"1. Capture, in every thread, the last one included: {capture_step()}. In the handoff, name the few files (and line ranges) the next step needs, "
               "and what need not be read again.",
               "2. As your very last step, report. Notes are one or two plain sentences:",
               f"   {report_command()} --status continue --handoff <absolute path> --note \"<what is next>\" [--wait-min N]",

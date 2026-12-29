@@ -44,7 +44,7 @@ An environment variable with the same name in capitals wins, and a flag wins ove
 | `auto_thread_budget_usd` | off | no new thread past this estimated cost |
 | `auto_thread_thread_hours` | 6 | longest one thread may run; waiting for a usage limit does not count, and the clock starts again after it |
 | `auto_thread_permission_mode` | auto | `auto`, `acceptEdits` or `dontAsk` |
-| `auto_thread_capture_step`, `auto_thread_capture_step_file` | write a handoff | how your setup captures its work |
+| `auto_thread_capture_step`, `auto_thread_capture_step_file` | update the notes of every area touched, then write a handoff | how your setup captures its work |
 | `auto_thread_agent_cmd` | Claude Code | another agent's one-shot command |
 | `auto_thread_claude_bin` | found | path of the Claude Code binary |
 | `auto_thread_state_dir` | `~/.local/state/auto-thread` | runs, logs and prompts |
