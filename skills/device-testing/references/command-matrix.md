@@ -20,7 +20,7 @@ metadata:
 | `nav`, `nav-list` | profile + `wm size`/`density` | profile + display size, scale x 160 as density |
 | `shot [--max-height N]`, `record start/stop [--segments]` | screencap, screenrecord (`--segments`: 170 s clips chained on the device, joined with ffmpeg, so a take passes 3 minutes) | DVT screenshots; video is QuickTime's USB screen capture, full resolution up to 60 fps (needs Camera access for the terminal's app, falls back to ~5 fps screenshots); `DEVICE_IOS_RECORD=device` uses the device's own Screen Recording (see ios.md) |
 | `prefs [key]` | `run-as` cat of `APP_ANDROID_PREFS_FILE` | `devicectl device copy from` of `APP_IOS_PREFS_FILE` |
-| `location set <lat> <lng>\|route <gpx\|csv> [--speed]\|clear` | mock GPS provider through `cmd location` (no helper app; the mock-location appop is set for the shell, `clear` restores it) | `dvt simulate-location`, kept by a holder process |
+| `location set <lat> <lng>\|route <gpx\|csv\|json> [--speed\|--recorded]\|clear` | mock GPS provider through `cmd location` (no helper app; the mock-location appop is set for the shell, `clear` restores it). `cmd location` takes no speed or bearing, so an app that reads speed from the fix sees none | `dvt simulate-location`, kept by a holder process |
 | `network <profile> [--relaunch [--input-server]]\|list\|clear` | exit 3, no host-side route | `dvt condition`; applies only to an app started under it, so `--relaunch` |
 | `clipboard set <text>\|get` | exit 3, no host-side route | CoreDevice pasteboard, exact UTF-8 |
 | `burst <prefix> <n> <gap> [--swipe X1,Y1,X2,Y2 ...]`, `sheet <out> <img>...` | n stills a gap apart (or swipe rounds with a settle, then a still) and a contact sheet, written under the scratch dir; needs Pillow | same |

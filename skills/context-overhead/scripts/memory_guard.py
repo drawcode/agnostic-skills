@@ -237,13 +237,14 @@ def save_fired(session, fired):
 
 
 def effective(rule, mode):
+    """`always` keeps a rule's own effect in every mode: a hard stop, not a reminder."""
     eff = rule.get("effect", "inject")
-    return eff if mode == "enforce" else "inject"
+    return eff if mode == "enforce" or rule.get("always") else "inject"
 
 
 def line(rule, mode):
     eff = rule.get("effect", "inject")
-    tag = "" if eff == "inject" or mode == "enforce" else f"WOULD {eff.upper()}: "
+    tag = "" if eff == "inject" or mode == "enforce" or rule.get("always") else f"WOULD {eff.upper()}: "
     src = f" [{rule['source']}]" if rule.get("source") else ""
     text = f"{rule['id']}: {tag}{rule['rule']}{src}"
     return re.sub(r"\{(root|contexts)\}", lambda m: paths.tilde(ROOT), text)

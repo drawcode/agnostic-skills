@@ -96,7 +96,7 @@ Most setups change only:
 | `SKILL.md` | The rule, what fires, harness support, config keys |
 | `scripts/thread_cost_alert.py` | Cost line, alerts, capture block; `status` / `check` / `replay` |
 | `scripts/thread_idle_capture.py` | Idle wake before the prompt cache lapses (Claude Code) |
-| `scripts/thread_handoff.py` | Records the handoff; resumes from it after `/clear` or `/compact` |
+| `scripts/thread_handoff.py` | Records the handoff, one per session; resumes from it after `/clear` or `/compact` |
 | `scripts/thread_hook_antigravity.py` | Antigravity hook adapter |
 | `scripts/thread_usage.py` | Reads Claude Code, opencode, Codex and Antigravity sessions: time, tokens, cost |
 | `scripts/model_prices.json` | Price table (USD per million tokens, with an `as_of` date) |

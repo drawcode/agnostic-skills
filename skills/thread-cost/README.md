@@ -27,7 +27,7 @@
 |---|---|
 | `scripts/thread_cost_alert.py` | Cost line, alerts, capture block; `status` / `check` / `replay` |
 | `scripts/thread_idle_capture.py` | Idle wake before the prompt cache lapses (Claude Code) |
-| `scripts/thread_handoff.py` | Records the handoff; resumes from it after `/clear` or `/compact` |
+| `scripts/thread_handoff.py` | Records the handoff, one per session; resumes from it after `/clear` or `/compact` |
 | `scripts/thread_hook_antigravity.py` | Antigravity hook adapter |
 | `scripts/thread_usage.py` | Reads Claude Code, opencode, Codex and Antigravity sessions: time, tokens, cost |
 | `scripts/model_prices.json` | Price table (USD per million tokens, with an `as_of` date) |
@@ -48,9 +48,19 @@ Every request re-reads the whole conversation, so a long thread pays for its pas
 | Live context 200K | One on-screen note |
 | $15 (then every $15), or context 300K (then every 100K) | Blocks the stop once with the capture instruction |
 | Context 40K past the session start (then every 40K) | Same capture block; skipped for subagents |
-| SessionStart after `clear` or `compact` | Tells the new session to read the recorded handoff first |
+| SessionStart after `clear` or `compact` | Tells the new session to read its recorded handoff first |
 | Resume after the cache lifetime on context over 100K | One-line note suggesting a handoff and a clear |
 | 50 min idle (cost >= $1, context >= 60K) | Wakes the thread once to capture while the cache is warm |
+
+</details>
+
+<details>
+<summary><b>Several threads in one folder</b></summary>
+
+- Each session records its own handoff, so clearing one thread never picks up another's.
+- With none of its own, a new thread takes the newest handoff from a session that has ended, and is told whose it was and how old.
+- A handoff from a session that is still open is only mentioned. That session may still have agents running.
+- Open sessions are read from Claude Code's own files on macOS and Linux. On Windows every other session counts as ended.
 
 </details>
 

@@ -15,6 +15,9 @@ import time
 import tempfile
 import textwrap
 
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+from device_testing import route  # noqa: E402
+
 PROG = "ios-sim-harness"
 # The idb CLI is not on PATH -- add the default pip install location.
 os.environ["PATH"] = os.path.expanduser("~/Library/Python/3.10/bin") + ":" + os.environ.get("PATH", "")
@@ -40,6 +43,11 @@ commands:
   record   start [name] | stop       <out>/<label>/video/<name>.mov
   idb      tap X Y [--duration S] | swipe X1 Y1 X2 Y2 [--delta N] | rotate DIR | describe
            | text S | key K | button B | raw <idb args...>     starts idb_companion as needed
+  route    <gpx|csv|json> [--speed M/S | --recorded] [--track ID] [--from T] [--to T] [--rate X]
+           [--max-stop T] [--dry-run]   replay as simulated GPS with speed and course, then clear
+           [--park]                     only stand at the first point; run before starting a recording
+           [--leg T]                    longest stretch at one speed (10s); 1s follows closest, blinks most
+  location clear                     stop simulating
   run      <app> --bundle-id ID [--env K=V]... [--secs N] [--no-record]
            boot, install, record, launch, shots light/dark/light, stop
   shutdown                           shut the simulator down
@@ -170,7 +178,7 @@ def _build_one(app, bundle, main, plist, min_ios, arc, plugins, fws, defs):
            "-std=gnu++17"]
     if arc:
         cmd.append(arc)
-    cmd += ["-arch", "arm64",
+    cmd += ["-arch", os.uname().machine,  # the simulator runs the host's own architecture
             f"-mios-simulator-version-min={min_ios}"]
     cmd += flags
     cmd.append(main)
@@ -486,6 +494,45 @@ def cmd_run(args):
     log(f"done: {_RUN}")
 
 
+def cmd_route(args):
+    park = "--park" in args
+    args = [a for a in args if a != "--park"]
+    try:
+        longest = route.LEG_SECONDS
+        if "--leg" in args:
+            i = args.index("--leg")
+            longest = route.parse_seconds(args[i + 1]) if i + 1 < len(args) else 0
+            del args[i:i + 2]
+            if longest <= 0:
+                raise ValueError("--leg needs a number of seconds above 0")
+        plan = route.from_args(args)
+    except (ValueError, OSError, KeyError) as e:
+        die(str(e))
+    print(f"route    {route.summary(plan.points)}")
+    if plan.dry_run:
+        return
+    resolve_udid()
+    if park:  # stand at the first point, so a recording starts there and not somewhere else
+        run_cmd(["xcrun", "simctl", "location", _UDID, "set", "%.7f,%.7f" % plan.points[0][:2]], check=True)
+        log("parked at the start of the route")
+        return
+    # SIGTERM would otherwise skip the `clear` and leave the simulator placed.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
+    log(f"replaying at {plan.label}")
+    try:
+        route.simctl_play(_UDID, plan.points, longest)
+    except subprocess.CalledProcessError as e:  # its command line carries positions, so say why only
+        die(f"simctl location failed: {(e.stderr or b'').decode(errors='replace').strip()}")
+    log("route finished, simulated location cleared")
+
+
+def cmd_location(args):
+    if args != ["clear"]:
+        die("location clear")
+    resolve_udid()
+    run_cmd(["xcrun", "simctl", "location", _UDID, "clear"])
+
+
 def cmd_shutdown(_args):
     resolve_udid()
     subprocess.run(["pkill", "-f", f"idb_companion --udid {_UDID}"],
@@ -510,6 +557,8 @@ COMMANDS = {
     "record":     cmd_record,
     "idb":        cmd_idb,
     "run":        cmd_run,
+    "route":      cmd_route,
+    "location":   cmd_location,
     "shutdown":   cmd_shutdown,
 }
 

@@ -9,14 +9,13 @@ An add-on command runs on every platform, because it only uses ctx.device primit
 import datetime
 import importlib.util
 import json
-import math
 import os
 import re
 import subprocess
 import sys
 import time
 
-from . import config, inputserver, nav, ocr, sheet
+from . import config, inputserver, nav, ocr, route, sheet
 from .backends import Unsupported
 
 
@@ -320,21 +319,30 @@ def cmd_focus(ctx, args):
     return 0 if ours else 2
 
 
-@command("launch", "[--timeout S] [--input-server] [--url URL] [--accept-alerts [S]]  launch and wait until the app "
-                   "is in front; --url opens a deep link in it; --accept-alerts watches S seconds (default 20) "
+@command("launch", "[--timeout S] [--input-server] [--env KEY=VALUE]... [--url URL] [--accept-alerts [S]]  launch and wait "
+                   "until the app is in front; --env starts it fresh with that variable (iOS env var, Android string "
+                   "extra), e.g. a dev build's demo mode; --url opens a deep link in it; --accept-alerts watches S seconds (default 20) "
                    "after launch and accepts each system alert, through WebDriverAgent (iOS only, opt-in)")
 def cmd_launch(ctx, args):
     d = ctx.device
     timeout = float(flag(args, "--timeout", 30))
     server = flag(args, "--input-server", False, has_value=False)
     url = flag(args, "--url")
+    extra = {}
+    while "--env" in args:
+        key, eq, value = (flag(args, "--env") or "").partition("=")
+        if not key or not eq:
+            raise Fail("--env needs KEY=VALUE")
+        extra[key] = value
     accept = None
     if "--accept-alerts" in args:
         i = args.index("--accept-alerts")
         has_value = i + 1 < len(args) and re.fullmatch(r"\d+(\.\d+)?", args[i + 1])
         accept = float(args[i + 1]) if has_value else 20.0
         del args[i:i + (2 if has_value else 1)]
-    d.launch(inputserver.launch_environment()[ctx.platform] if server else None, url=url)
+    if server:
+        extra.update(inputserver.launch_environment()[ctx.platform])
+    d.launch(extra or None, url=url)
     end = time.time() + timeout
     while time.time() < end:
         if d.focus()[0]:
@@ -885,47 +893,23 @@ def cmd_alert(ctx, args):
 # --- simulation: location and network ------------------------------------------------------------
 
 
-def _route_points(path, speed):
-    """Read a GPX (trkpt, rtept, wpt) or CSV (`lat,lng` per line) file and return
-    [(lat, lng, seconds)] one point per second of travel at `speed` m/s."""
-    with open(path) as f:
-        text = f.read()
-    raw = []
-    if path.lower().endswith(".gpx") or "<gpx" in text[:500]:
-        for m in re.finditer(r"<(?:trkpt|rtept|wpt)\b([^>]*)>", text):
-            lat = re.search(r'lat="([-\d.]+)"', m.group(1))
-            lng = re.search(r'lon="([-\d.]+)"', m.group(1))
-            if lat and lng:
-                raw.append((float(lat.group(1)), float(lng.group(1))))
-    else:
-        for line in text.splitlines():
-            parts = [p for p in re.split(r"[,;\s]+", line.strip()) if p]
-            try:
-                raw.append((float(parts[0]), float(parts[1])))
-            except (ValueError, IndexError):
-                continue  # a header line
-    if len(raw) < 2:
-        raise Fail(f"{path}: need at least two points (GPX trkpt/rtept/wpt, or `lat,lng` CSV lines)")
-    points, t = [(raw[0][0], raw[0][1], 0.0)], 0.0
-    for (la1, lo1), (la2, lo2) in zip(raw, raw[1:]):
-        meters = _haversine(la1, lo1, la2, lo2)
-        steps = max(1, round(meters / speed))
-        for i in range(1, steps + 1):
-            t += meters / speed / steps
-            points.append((la1 + (la2 - la1) * i / steps, lo1 + (lo2 - lo1) * i / steps, t))
-    return points
+def plan_route(args):
+    try:
+        return route.from_args(args)
+    except (ValueError, OSError, KeyError) as e:
+        raise Fail(str(e))
 
 
-def _haversine(la1, lo1, la2, lo2):
-    r = 6371000.0
-    p1, p2 = math.radians(la1), math.radians(la2)
-    a = math.sin((p2 - p1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(math.radians(lo2 - lo1) / 2) ** 2
-    return 2 * r * math.asin(math.sqrt(a))
+def dry_route(args):
+    """`location route ... --dry-run`: no device needed, no position printed."""
+    print(f"route    {route.summary(plan_route(args).points)}")
+    return 0
 
 
-@command("location", "set <lat> <lng> | route <gpx|csv> [--speed M/S] | clear  simulate the GPS position for every "
-                     "app; always `clear` when done. `route` walks the file at --speed (default 1.4) and stays "
-                     "at its last point")
+@command("location", f"set <lat> <lng> | route <gpx|csv|json> {route.OPTIONS} | clear  simulate the GPS position "
+                     "for every app; always `clear` when done. `route` walks the file at --speed (default 1.4), or "
+                     "with --recorded at the file's own times (--from/--to seconds into the ride, --rate to play "
+                     "faster, --max-stop to shorten halts), and stays at its last point")
 def cmd_location(ctx, args):
     d = ctx.device
     args = list(args)
@@ -941,19 +925,21 @@ def cmd_location(ctx, args):
         print(f"location set {lat:.6f} {lng:.6f}")
         return 0
     if sub == "route":
-        speed = float(flag(args, "--speed", 1.4))
-        if not args or not os.path.isfile(args[0]) or speed <= 0:
-            raise Fail("usage: location route <gpx|csv> [--speed M/S]")
-        points = _route_points(args[0], speed)
-        print(f"route    {len(points)} points, {points[-1][2]:.0f}s at {speed} m/s")
-        d.location_route(points)
-        print(f"location set {points[-1][0]:.6f} {points[-1][1]:.6f} (route finished)")
+        plan = plan_route(args)
+        if plan.dry_run:
+            return dry_route(args)
+        print(f"route    {len(plan.points)} points, {plan.points[-1][2]:.0f}s at {plan.label}")
+        d.location_route(plan.points)
+        if plan.private:
+            print("location route finished")
+        else:
+            print(f"location set {plan.points[-1][0]:.6f} {plan.points[-1][1]:.6f} (route finished)")
         return 0
     if sub == "clear":
         d.location_clear()
         print("location cleared")
         return 0
-    raise Fail("usage: location set <lat> <lng> | route <gpx|csv> [--speed M/S] | clear")
+    raise Fail(f"usage: location set <lat> <lng> | route <gpx|csv|json> {route.OPTIONS} | clear")
 
 
 @command("network", "<profile> [--relaunch [--input-server]] | list | clear  simulate a network condition (a bad link, "

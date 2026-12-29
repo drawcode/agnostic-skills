@@ -74,6 +74,7 @@ Or ask your agent: "use the context-overhead skill to make my sessions start sma
 - The agent sees the text only when it is about to run `npm publish`.
 - The examples are tests: `memory_guard.py test` fails if the rule misses one or fires on the other.
 - A rule is advice by default. It can also ask or block: set `MEMORY_GUARD_MODE=enforce`.
+- For one hard stop while the rest stay advice, give that rule `"effect": "block"` and `"always": true`.
 
 </details>
 
